@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import type { WorkflowStep } from '../types/workflow';
 import { nanoid } from 'nanoid';
 
-// You can swap nanoid with your own ID generator if needed
-// npm install nanoid
+import type { WorkflowStep } from '../types/workflow';
 
 export const useWorkflowTree = () => {
   const [nodes, setNodes] = useState<WorkflowStep[]>([]);
@@ -19,10 +17,8 @@ export const useWorkflowTree = () => {
     };
 
     if (!parentId) {
-      // Add as root node
       setNodes((prev) => [...prev, newNode]);
     } else {
-      // Add as child to a parent node
       const updated = insertNode(nodes, parentId, newNode);
       setNodes(updated);
     }
@@ -34,7 +30,6 @@ export const useWorkflowTree = () => {
   };
 };
 
-// 🔁 Recursive insert logic
 const insertNode = (
   tree: WorkflowStep[],
   parentId: string,
