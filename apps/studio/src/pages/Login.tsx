@@ -1,5 +1,7 @@
+import { Login } from '../components';
+
 const LoginPage = () => {
-  return <h1>This is Login Page</h1>;
+  return <Login />;
 };
 
 export default LoginPage;

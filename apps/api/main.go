@@ -7,6 +7,7 @@ import (
 
 	"server/db"
 	"server/handlers"
+	"server/middleware"
 
 	"github.com/gorilla/mux"
 	"github.com/joho/godotenv"
@@ -28,8 +29,15 @@ func main() {
 	api := r.PathPrefix("/api").Subrouter()
 	api.Use(corsMiddleware)
 
-	api.HandleFunc("/stream", handlers.StreamHandler).Methods(http.MethodGet)
-	api.HandleFunc("/trigger", handlers.TriggerHandler).Methods(http.MethodPost)
+	api.HandleFunc("/agent/init", handlers.InitAgent).Methods(http.MethodGet)
+	api.HandleFunc("/agent/confirm", handlers.ConfirmAgent).Methods(http.MethodPost)
+
+	protected := api.PathPrefix("").Subrouter()
+	protected.Use(func(h http.Handler) http.Handler {
+		return middleware.ValidateAgentToken(db.Conn, h)
+	})
+	protected.HandleFunc("/stream", handlers.StreamHandler).Methods(http.MethodGet)
+	protected.HandleFunc("/trigger", handlers.TriggerHandler).Methods(http.MethodPost)
 	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)
 
 	r.HandleFunc("/health", handlers.HealthHandler).Methods(http.MethodGet)

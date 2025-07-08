@@ -1,9 +1,11 @@
-import WorkflowStudio from './components/WorkflowStudio';
+import AppRouter from './Router';
+import ToastContainer from './shared/ui/Toast/ToastContainer';
 
 const App = () => {
   return (
     <div className="App">
-      <WorkflowStudio />
+      <ToastContainer />
+      <AppRouter />
     </div>
   );
 };
