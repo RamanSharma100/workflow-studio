@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Navigate, Routes } from 'react-router-dom';
+import { Route, Navigate, Routes, useLocation } from 'react-router-dom';
 import useAuth from './hooks/useAuth';
 
 type RouteType = {
@@ -34,10 +34,17 @@ const routes: RouteType[] = [
     component: lazy(() => import('./pages/Studio')),
     isPrivate: true,
   },
+  {
+    name: 'OAuth',
+    path: '/oauth',
+    component: lazy(() => import('./pages/OAuth')),
+    isPrivate: true,
+  },
 ];
 
 const AppRouter = () => {
   const { isAuthenticated, isLoading } = useAuth();
+  const { pathname, search } = useLocation();
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <Routes>
@@ -48,7 +55,12 @@ const AppRouter = () => {
               <Route
                 key={route.name}
                 path={path}
-                element={<Navigate to="/login" replace />}
+                element={
+                  <Navigate
+                    to={`/login?redirect=${pathname}${search}`}
+                    replace
+                  />
+                }
               />
             );
           }

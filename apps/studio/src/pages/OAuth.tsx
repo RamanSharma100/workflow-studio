@@ -1,0 +1,92 @@
+import clsx from 'clsx';
+import axios from 'axios';
+import { useState } from 'react';
+import { FaSpinner } from 'react-icons/fa6';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+
+import useAuth from '../hooks/useAuth';
+
+const OAuthPage = () => {
+  const { isAuthenticated, isLoading, session } = useAuth();
+  const [searchParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const [loading, setLoading] = useState<boolean>(false);
+
+  const agentId = searchParams.get('agent_temp_id');
+
+  const navigate = useNavigate();
+
+  const handleAgentAuth = async () => {
+    if (!agentId) {
+      console.error('No agent ID provided');
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await axios.post(
+        `${import.meta.env.VITE_APP_BACKEND_URL}/api/agent/confirm`,
+        { agent_id: agentId },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session?.access_token}`,
+          },
+        }
+      );
+
+      if (response.status === 200) {
+        console.log('response');
+      }
+    } catch (error) {
+      console.error('Error during agent authentication:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isAuthenticated && !isLoading) {
+    navigate(`/login?redirect=${pathname}`, { replace: true });
+  }
+
+  if (!isAuthenticated) {
+    return <p className="text-center text-gray-500 mt-10">Loading...</p>;
+  }
+
+  return (
+    <div className="max-w-md mx-auto mt-20 p-8 bg-white rounded-xl shadow-md">
+      <h1 className="text-2xl font-bold mb-4 text-gray-800">
+        Veify Agent Login
+      </h1>
+      <p className="mb-6 text-gray-600">Please login to agent</p>
+
+      {agentId ? (
+        <>
+          <p className="mb-4 text-gray-700">
+            You are trying to login to agent with ID:{' '}
+            <strong className="text-blue-600">{agentId}</strong>
+          </p>
+          <button
+            className={clsx(
+              'px-6 py-2 rounded-xl transition-colors font-semibold flex items-center gap-2',
+              loading
+                ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                : 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer'
+            )}
+            onClick={handleAgentAuth}
+            disabled={loading}>
+            {loading && (
+              <span className="animate-spin">
+                <FaSpinner />
+              </span>
+            )}{' '}
+            Continue to Agent
+          </button>
+        </>
+      ) : (
+        <p className="text-red-500">No agent ID provided.</p>
+      )}
+    </div>
+  );
+};
+
+export default OAuthPage;

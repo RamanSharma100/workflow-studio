@@ -29,18 +29,29 @@ func main() {
 	api := r.PathPrefix("/api").Subrouter()
 	api.Use(corsMiddleware)
 
-	api.HandleFunc("/agent/init", handlers.InitAgent).Methods(http.MethodGet)
-	api.HandleFunc("/agent/confirm", handlers.ConfirmAgent).Methods(http.MethodPost)
-
-	protected := api.PathPrefix("").Subrouter()
-	protected.Use(func(h http.Handler) http.Handler {
+	protected_agent := api.PathPrefix("/agent").Subrouter()
+	protected_agent.Use(func(h http.Handler) http.Handler {
 		return middleware.ValidateAgentToken(db.Conn, h)
 	})
-	protected.HandleFunc("/stream", handlers.StreamHandler).Methods(http.MethodGet)
-	protected.HandleFunc("/trigger", handlers.TriggerHandler).Methods(http.MethodPost)
+	protected_agent.HandleFunc("/stream", handlers.StreamHandler).Methods(http.MethodGet)
+
+	protected_main := api.PathPrefix("").Subrouter()
+	protected_main.Use(func(next http.Handler) http.Handler {
+		return middleware.ValidateUserToken(db.Conn, next)
+	})
+
+	protected_main.HandleFunc("/trigger", handlers.TriggerHandler).Methods(http.MethodPost)
+	protected_main.HandleFunc("/agent/confirm", handlers.ConfirmAgent).Methods(http.MethodPost)
+	api.HandleFunc("/agent/init", handlers.InitAgent).Methods(http.MethodGet)
 	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)
 
 	r.HandleFunc("/health", handlers.HealthHandler).Methods(http.MethodGet)
+
+	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error":"Route not found"}`))
+	})
 
 	port := os.Getenv("PORT")
 	if port == "" {

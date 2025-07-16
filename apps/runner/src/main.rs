@@ -2,7 +2,7 @@ use clap::Parser;
 use eventsource_client::{ClientBuilder, SSE, Client};
 use futures_util::stream::StreamExt;
 use serde::{Deserialize, Serialize};
-use std::error::Error;
+// use std::error::Error; // Removed unused import
 use serde_json;
 
 mod agent;
@@ -18,7 +18,7 @@ struct Args {
 
 #[derive(Deserialize)]
 struct Required {
-    agent_id: String,
+    agent_temp_id: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -40,8 +40,28 @@ async fn fetch_from_api(api_url: &str) -> (String, String) {
         match event {
             Ok(SSE::Event(ev)) => {
                 println!("Received event: {:?}", ev);
-                // TODO: Parse ev.data and extract real agent_id, token
-                return ("".to_string(), "".to_string());
+                if ev.data.is_empty() {
+                    continue;
+                }
+                if ev.event_type == "register_required" {
+                    let reg: Required = serde_json::from_str(&ev.data)
+                        .expect("Failed to parse register_required event data");
+                    let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
+                    let url = format!("{}/oauth?agent_temp_id={}", api_url, reg.agent_temp_id);
+                    println!("🔑 Please login here: {}", url);
+                    let _ = open::that(&url);
+                }
+                if ev.event_type == "registered"{
+                    let reg: Response = serde_json::from_str(&ev.data)
+                        .expect("Failed to parse registered event data");
+                    println!("✅ Registered as {}", reg.agent_id);
+                    config::Config {
+                        agent_id: reg.agent_id.clone(),
+                        token: reg.token.clone(),
+                    }
+                    .save();
+                    return (reg.agent_id, reg.token);
+                }
             },
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
