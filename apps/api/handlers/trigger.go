@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"server/middleware"
 )
 
 type TriggerRequest struct {
-	AgentID  string          `json:"agent_id"`
 	Workflow json.RawMessage `json:"workflow"`
 }
 
@@ -19,7 +19,16 @@ func TriggerHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ch, ok := subscribers[req.AgentID]
+	// get agentid from context
+	agentID := r.Context().Value(middleware.ContextKey("agentID")).(string)
+
+	if agentID == "" {
+		http.Error(w, "Agent not found with this account", http.StatusBadRequest)
+		return
+	}
+
+	// check if agent is in the subscribers
+	ch, ok := subscribers[agentID]
 	if !ok {
 		http.Error(w, "Agent not connected", http.StatusNotFound)
 		return

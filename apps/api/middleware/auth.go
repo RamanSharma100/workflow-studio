@@ -2,8 +2,6 @@ package middleware
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -54,9 +52,21 @@ func ValidateUserToken(db *pgx.Conn, h http.Handler) http.Handler {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 
 		}
-		fmt.Println("User ID from token:", userID)
+
+		var agentID string
+		err = db.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&agentID)
+		if err != nil {
+			if err == pgx.ErrNoRows {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+			http.Error(w, "Database error", http.StatusInternalServerError)
+			return
+		}
+
 		ctx := r.Context()
 		ctx = context.WithValue(ctx, ContextKey("userID"), userID)
+		ctx = context.WithValue(ctx, ContextKey("agentID"), agentID)
 		r = r.WithContext(ctx)
 
 		h.ServeHTTP(w, r)
@@ -89,6 +99,9 @@ func ValidateAgentToken(db *pgx.Conn, h http.Handler) http.Handler {
 		}
 		token = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 
+		fmt.Println("Agent ID from request:", agentID)
+		fmt.Println("Token from request:", token)
+
 		if agentID == "" || token == "" {
 			fmt.Println("Missing agent_id or token")
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -102,26 +115,45 @@ func ValidateAgentToken(db *pgx.Conn, h http.Handler) http.Handler {
 			return
 		}
 
-		hash := sha256.Sum256([]byte(token))
-		hashedToken := hex.EncodeToString(hash[:])
-
-		var exists bool
+		var existingAgentToken string
 		err := db.QueryRow(
 			context.Background(),
-			"SELECT EXISTS (SELECT 1 FROM agents WHERE name = $1 AND token_hash = $2)",
-			agentID, hashedToken,
-		).Scan(&exists)
+			"SELECT token_hash FROM agents WHERE name = $1 AND revoked = false",
+			agentID,
+		).Scan(&existingAgentToken)
 
 		if err != nil {
 			http.Error(w, "Database error", http.StatusUnauthorized)
 			return
 		}
-		if !exists {
-			fmt.Println("Agent not found or token mismatch")
+		if existingAgentToken == "" {
+			fmt.Println("Agent not found")
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
 
+		// Verify the token
+		parsedToken, err := jwt.Parse(token, func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			}
+			return []byte(jwtSecret), nil
+		})
+
+		if err != nil || !parsedToken.Valid {
+			fmt.Println("Invalid token:", err)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		claims, ok := parsedToken.Claims.(jwt.MapClaims)
+
+		if !ok || claims["agent_id"] == nil {
+			fmt.Println("Invalid token claims")
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
 		ctx := r.Context()
 		ctx = context.WithValue(ctx, ContextKey("agentID"), agentID)
 		r = r.WithContext(ctx)

@@ -2,15 +2,27 @@ import clsx from 'clsx';
 import axios from 'axios';
 import { useState } from 'react';
 import { FaSpinner } from 'react-icons/fa6';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 
 import useAuth from '../hooks/useAuth';
+import useToast from '../hooks/useToast';
 
 const OAuthPage = () => {
   const { isAuthenticated, isLoading, session } = useAuth();
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
   const [loading, setLoading] = useState<boolean>(false);
+  const [success, setSuccess] = useState<{
+    message: string;
+    agent_id: string;
+    status: 'success';
+  }>();
+  const { success: successMessage, error } = useToast();
 
   const agentId = searchParams.get('agent_temp_id');
 
@@ -35,10 +47,17 @@ const OAuthPage = () => {
       );
 
       if (response.status === 200) {
-        console.log('response');
+        setSuccess({
+          message: response.data.message,
+          agent_id: response.data.agent_id,
+          status: 'success',
+        });
+        successMessage(response.data.message);
       }
-    } catch (error) {
-      console.error('Error during agent authentication:', error);
+    } catch (err) {
+      error('Failed to authenticate agent');
+      setSuccess(undefined);
+      console.error('Error during agent authentication:', err);
     } finally {
       setLoading(false);
     }
@@ -49,7 +68,7 @@ const OAuthPage = () => {
   }
 
   if (!isAuthenticated) {
-    return <p className="text-center text-gray-500 mt-10">Loading...</p>;
+    navigate(`/login?redirect=${pathname}`, { replace: true });
   }
 
   return (
@@ -59,7 +78,26 @@ const OAuthPage = () => {
       </h1>
       <p className="mb-6 text-gray-600">Please login to agent</p>
 
-      {agentId ? (
+      {success ? (
+        <div className="mb-4 p-4 bg-green-100 text-green-800 rounded">
+          <p>Success: {success.message}</p>
+          <p>
+            Agent ID:{' '}
+            <strong className="text-blue-600">{success.agent_id}</strong>
+          </p>
+          <p className="mt-4 text-gray-500 text-sm">
+            You can close this browser tab.
+          </p>
+          <p className="mt-2 text-gray-500 text-sm">
+            Or{' '}
+            <Link
+              to="/studio"
+              className="text-blue-600 underline hover:text-blue-800">
+              return to Studio home
+            </Link>
+          </p>
+        </div>
+      ) : agentId ? (
         <>
           <p className="mb-4 text-gray-700">
             You are trying to login to agent with ID:{' '}

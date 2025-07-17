@@ -28,7 +28,7 @@ struct Response {
 }
 
 async fn fetch_from_api(api_url: &str) -> (String, String) {
-    let stream_url = format!("{}/api/agent/init", api_url);
+    let stream_url = &format!("{}/api/agent/init", api_url);
     println!("🔌 Connecting to: {}", stream_url);
 
     let client = ClientBuilder::for_url(&stream_url)
@@ -65,12 +65,52 @@ async fn fetch_from_api(api_url: &str) -> (String, String) {
             },
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
-                return ("".to_string(), "".to_string());
+                // try to reconnect
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                println!("🔄 Reconnecting to SSE...");
+                return Box::pin(fetch_from_api(api_url)).await;
             },
             _ => continue,
         }
     }
     ("".to_string(), "".to_string())
+}
+
+async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
+    let stream_url = format!("{}/api/agent/stream?agent_id={}", args.api_url, agent_id);
+
+    println!("🔌 Connecting to: {}", stream_url);
+
+    let client = ClientBuilder::for_url(&stream_url)
+        .unwrap()
+        .header("Authorization", &format!("Bearer {}", token))
+        .unwrap()
+        .build();
+
+    let http_client = reqwest::Client::new();
+
+    let mut stream = client.stream();
+
+    while let Some(event) = stream.next().await {
+        match event {
+            Ok(SSE::Event(ev)) => {
+                let data = ev.data;
+                match serde_json::from_str::<types::WorkflowStep>(&data) {
+                    Ok(step) => {
+                        agent::execute_workflow(step, agent_id, &args.api_url, &http_client);
+                    }
+                    Err(e) => eprintln!("❌ Invalid workflow JSON: {}", e),
+                }
+            }
+            Ok(_) => {} // Ignore Comment, Retry, etc.
+            Err(err) => {
+                eprintln!("❌ SSE error: {}", err);
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                println!("🔄 Reconnecting to SSE...");
+                Box::pin(connect_to_sse(agent_id, token, args)).await;
+            }
+        }
+    }
 }
 
 #[tokio::main]
@@ -91,37 +131,8 @@ async fn main() {
             println!("⚠️ No config found, fetching from API...");
             fetch_from_api(&args.api_url).await
         }
- };
+    };
 
-    // let stream_url = format!("{}/api/stream?agent_id={}", args.api_url, args.agent_id);
-
-    // println!("🔌 Connecting to: {}", stream_url);
-
-    // let client = ClientBuilder::for_url(&stream_url)
-    //     .unwrap()
-    //     .build();
-
-    // let http_client = reqwest::Client::new();
-
-    // let mut stream = client.stream();
-
-    // while let Some(event) = stream.next().await {
-    //     match event {
-    //         Ok(SSE::Event(ev)) => {
-    //             let data = ev.data;
-    //             match serde_json::from_str::<types::WorkflowStep>(&data) {
-    //                 Ok(step) => {
-    //                     agent::execute_workflow(step, &args.agent_id, &args.api_url, &http_client);
-    //                 }
-    //                 Err(e) => eprintln!("❌ Invalid workflow JSON: {}", e),
-    //             }
-    //         }
-    //         Ok(_) => {} // Ignore Comment, Retry, etc.
-    //         Err(err) => {
-    //             eprintln!("❌ SSE error: {}", err);
-    //             break;
-    //         }
-    //     }
-    // }
+    connect_to_sse(&agent_id, &token, &args).await;
 
 }

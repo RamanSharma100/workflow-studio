@@ -4,20 +4,20 @@ import { AddNodePopup } from './AddNodePopup';
 import { NodeTree } from './NodeTree';
 import type { WorkflowStep } from '../types/workflow';
 import axios from 'axios';
+import useAuth from '../hooks/useAuth';
 
 const WorkflowStudio = () => {
+  const { session } = useAuth();
   const { nodes, addNode } = useWorkflowTree();
   const [showModal, setShowModal] = useState(false);
   const [parentId, setParentId] = useState<string | null>(null);
 
   const triggerWorkflow = async () => {
-    // const { data } = await supabase.auth.getSession();
-    // const token = data.session?.access_token;
+    const token = session?.access_token;
 
     const res = await axios.post(
-      'http://localhost:8080/api/trigger',
+      `${import.meta.env.VITE_APP_BACKEND_URL}/api/agent/trigger`,
       {
-        agent_id: 'my_agent_123',
         workflow: {
           id: 'root',
           type: 'group',
@@ -44,7 +44,7 @@ const WorkflowStudio = () => {
       {
         headers: {
           'Content-Type': 'application/json',
-          // Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       }
     );

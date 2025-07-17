@@ -82,16 +82,23 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var exists bool
+	var existingAgentID string
 
-	err = db.Conn.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM agents WHERE name = $1 and user_id = $2)`, agentID, userID).Scan(&exists)
+	err = db.Conn.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&existingAgentID)
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
 
-	if exists {
-		http.Error(w, "Agent already exists", http.StatusConflict)
+	if existingAgentID != "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		response := map[string]string{
+			"agent_id": existingAgentID,
+			"status":   "success",
+			"message":  "Agent already exists",
+		}
+		json.NewEncoder(w).Encode(response)
 		return
 	}
 
