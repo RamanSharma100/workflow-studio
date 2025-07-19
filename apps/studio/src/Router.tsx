@@ -29,6 +29,12 @@ const routes: RouteType[] = [
     component: lazy(() => import('./pages/Signup')),
   },
   {
+    name: 'Dashboard',
+    path: '/dashboard',
+    component: lazy(() => import('./pages/Dashboard')),
+    isPrivate: true,
+  },
+  {
     name: 'Studio',
     path: '/studio',
     component: lazy(() => import('./pages/Studio')),

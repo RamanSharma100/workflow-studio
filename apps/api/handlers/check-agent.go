@@ -11,7 +11,10 @@ import (
 	"server/db"
 	"server/middleware"
 
+	"errors"
+
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 type SSEEvent struct {
@@ -75,6 +78,17 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
 	}
+
+	refreshToken := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"agent_id": agentID,
+		"exp":      time.Now().Add(7 * 24 * time.Hour).Unix(),
+	})
+
+	refreshTokenString, err := refreshToken.SignedString([]byte(secret))
+	if err != nil {
+		http.Error(w, "Failed to generate refresh token", http.StatusInternalServerError)
+		return
+	}
 	// get userID from conext
 	userID, ok := r.Context().Value(middleware.ContextKey("userID")).(string)
 	if !ok || userID == "" {
@@ -85,7 +99,8 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 	var existingAgentID string
 
 	err = db.Conn.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&existingAgentID)
-	if err != nil {
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		fmt.Println("Error checking existing agent:", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
@@ -103,9 +118,9 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, err = db.Conn.Exec(r.Context(), `
-		INSERT INTO agents (name, user_id, token_hash, expires_at)
-		VALUES ($1, $2, $3, $4)
-	`, agentID, userID, token, time.Unix(tokenExpires, 0))
+		INSERT INTO agents (name, user_id, token_hash, expires_at, refresh_token)
+		VALUES ($1, $2, $3, $4, $5)
+	`, agentID, userID, token, time.Unix(tokenExpires, 0), refreshTokenString)
 	if err != nil {
 		fmt.Println("Error inserting agent:", err)
 		http.Error(w, "Database insert error", http.StatusInternalServerError)

@@ -24,19 +24,18 @@ const WorkflowStudio = () => {
           children: [
             {
               id: '1',
-              type: 'click',
-              selector: '#submit',
+              type: 'open',
+              src: 'chrome',
             },
             {
               id: '2',
-              type: 'input',
-              selector: '#name',
-              value: 'Raman Sharma',
+              type: 'wait',
+              time: 60 * 1000,
             },
             {
               id: '3',
-              type: 'wait',
-              time: 2000,
+              type: 'open',
+              src: 'firefox',
             },
           ],
         },
