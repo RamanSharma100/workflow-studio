@@ -8,6 +8,25 @@ pub fn execute_workflow(
     client: &reqwest::Client,
 ) {
     match step.step_type {
+        WorkflowType::Open => {
+            if let Some(src) = step.src {
+                log_and_run(agent_id, format!("Open {}", src), api_url, client);
+                // open chrome for now for linux
+                if src == "chrome" {
+                    let _ = std::process::Command::new("google-chrome")
+                        .arg("--new-window")
+                        .arg("https://www.google.com")
+                        .spawn();
+                } else if src == "firefox" {
+                    let _ = std::process::Command::new("firefox")
+                        .arg("--new-window")
+                        .arg("https://www.mozilla.org")
+                        .spawn();
+                } else {
+                    eprintln!("❌ Unsupported browser: {}", src);
+                }
+            }
+        }
         WorkflowType::Click => {
             if let Some(sel) = step.selector {
                 log_and_run(agent_id, format!("Click on {}", sel), api_url, client);

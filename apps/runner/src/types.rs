@@ -7,6 +7,7 @@ pub enum WorkflowType {
     Input,
     Wait,
     Group,
+    Open,
 }
 
 #[derive(Debug, Deserialize)]
@@ -15,6 +16,7 @@ pub struct WorkflowStep {
     #[serde(rename = "type")]
     pub step_type: WorkflowType,
     pub selector: Option<String>,
+    pub src: Option<String>,
     pub value: Option<String>,
     pub time: Option<u64>,
     pub children: Option<Vec<WorkflowStep>>,

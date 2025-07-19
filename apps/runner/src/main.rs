@@ -48,16 +48,16 @@ async fn fetch_from_api(api_url: &str) -> (String, String) {
                         .expect("Failed to parse register_required event data");
                     let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
                     let url = format!("{}/oauth?agent_temp_id={}", api_url, reg.agent_temp_id);
-                    println!("🔑 Please login here: {}", url);
+                    println!("==> Please login here: {}", url);
                     let _ = open::that(&url);
                 }
                 if ev.event_type == "registered"{
                     let reg: Response = serde_json::from_str(&ev.data)
                         .expect("Failed to parse registered event data");
-                    println!("✅ Registered as {}", reg.agent_id);
+                    println!("==> Registered as {}", reg.agent_id);
                     config::Config {
                         agent_id: reg.agent_id.clone(),
-                        token: reg.token.clone(),
+                        token: reg.token.clone()
                     }
                     .save();
                     return (reg.agent_id, reg.token);
