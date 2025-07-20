@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useWorkflowTree } from '../hooks/useWorkflowTree';
+import { useWorkflowTree } from '../../../hooks/useWorkflowTree';
 import { AddNodePopup } from './AddNodePopup';
 import { NodeTree } from './NodeTree';
-import type { WorkflowStep } from '../types/workflow';
+import type { WorkflowStep } from '../../../types/workflow';
 import axios from 'axios';
-import useAuth from '../hooks/useAuth';
+import useAuth from '../../../hooks/useAuth';
+import { Button } from '../../../shared';
 
 const WorkflowStudio = () => {
   const { session } = useAuth();
@@ -56,16 +57,14 @@ const WorkflowStudio = () => {
 
   return (
     <div className="container">
-      <h1 className="header">Workflow Tree Studio</h1>
-
-      <button
+      <Button
         className="button"
         onClick={() => {
           setParentId(null);
           setShowModal(true);
         }}>
-        ➕ Add Root Step
-      </button>
+        + Add Root Step
+      </Button>
 
       {nodes.map((node: WorkflowStep) => (
         <NodeTree

@@ -1,87 +1,92 @@
 import { lazy, Suspense } from 'react';
-import { Route, Navigate, Routes, useLocation } from 'react-router-dom';
-import useAuth from './hooks/useAuth';
+import { Route, Navigate, Routes, useLocation, Outlet } from 'react-router-dom';
 
-type RouteType = {
-  name: string;
-  path: string;
-  exact?: boolean;
+import useAuth from './hooks/useAuth';
+import { DashboardLayout } from './components';
+
+const Home = lazy(() => import('./pages/Home'));
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Studio = lazy(() => import('./pages/Studio'));
+const OAuth = lazy(() => import('./pages/OAuth'));
+
+const ProtectedRoute = ({
+  children,
+  isPrivate = false,
+}: {
+  children: React.ReactNode;
   isPrivate?: boolean;
-  component: React.ComponentType;
-  children?: React.ReactNode;
-  redirect?: string;
+}) => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+  const { pathname, search } = location;
+
+  if (isPrivate && !isAuthenticated && !isLoading) {
+    return <Navigate to={`/login?redirect=${pathname}${search}`} replace />;
+  }
+
+  return <>{children}</>;
 };
 
-const routes: RouteType[] = [
-  {
-    name: 'Home',
-    path: '/',
-    component: lazy(() => import('./pages/Home')),
-  },
-  {
-    name: 'Login',
-    path: '/login',
-    component: lazy(() => import('./pages/Login')),
-  },
-  {
-    name: 'Signup',
-    path: '/signup',
-    component: lazy(() => import('./pages/Signup')),
-  },
-  {
-    name: 'Dashboard',
-    path: '/dashboard',
-    component: lazy(() => import('./pages/Dashboard')),
-    isPrivate: true,
-  },
-  {
-    name: 'Studio',
-    path: '/studio',
-    component: lazy(() => import('./pages/Studio')),
-    isPrivate: true,
-  },
-  {
-    name: 'OAuth',
-    path: '/oauth',
-    component: lazy(() => import('./pages/OAuth')),
-    isPrivate: true,
-  },
-];
-
 const AppRouter = () => {
-  const { isAuthenticated, isLoading } = useAuth();
-  const { pathname, search } = useLocation();
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <Routes>
-        {routes.map((route) => {
-          const { path, component: Component, redirect, isPrivate } = route;
-          if (isPrivate && !isAuthenticated && !isLoading) {
-            return (
-              <Route
-                key={route.name}
-                path={path}
-                element={
-                  <Navigate
-                    to={`/login?redirect=${pathname}${search}`}
-                    replace
-                  />
-                }
-              />
-            );
+        <Route
+          key="home-route"
+          path="/"
+          element={
+            <ProtectedRoute>
+              <Home />
+            </ProtectedRoute>
           }
-          return (
-            <Route
-              key={route.name}
-              path={path}
-              element={
-                redirect ? <Navigate to={redirect} replace /> : <Component />
-              }
-              children={route.children}
-            />
-          );
-        })}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        />
+        <Route key="login-route" path="/login" element={<Login />} />
+        <Route key="signup-route" path="/signup" element={<Signup />} />
+        <Route
+          key="dashboard-route"
+          path="/dashboard"
+          element={
+            <ProtectedRoute isPrivate>
+              <DashboardLayout>
+                <Outlet />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }>
+          <Route
+            key="dashboard-nested-route"
+            path=""
+            element={
+              <ProtectedRoute isPrivate>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            key="studio-nested-route"
+            path="studio"
+            element={
+              <ProtectedRoute isPrivate>
+                <Studio />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
+        <Route
+          key="oauth-route"
+          path="/oauth"
+          element={
+            <ProtectedRoute isPrivate>
+              <OAuth />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          key="fallback-route"
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
       </Routes>
     </Suspense>
   );

@@ -1,6 +1,6 @@
 import { createContext, type ReactNode } from 'react';
 
-import { ToastStore } from '../shared';
+import ToastStore from '../shared/ui/Toast/ToastStore';
 import type { ToastType } from '../shared/ui/Toast/ToastStore';
 
 export const toastStore = new ToastStore();
@@ -31,3 +31,5 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     </ToastContext.Provider>
   );
 };
+
+export default ToastProvider;

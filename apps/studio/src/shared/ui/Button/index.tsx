@@ -1,0 +1,57 @@
+import clsx from 'clsx';
+import { FaSpinner } from 'react-icons/fa6';
+import type { ButtonHTMLAttributes } from 'react';
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  children: React.ReactNode;
+  variant?: 'primary' | 'secondary' | 'outline';
+  size?: 'sm' | 'md' | 'lg';
+  loading?: boolean;
+  disabled?: boolean;
+  className?: string;
+  onClick?: () => void;
+};
+
+const base =
+  'rounded-md font-semibold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2';
+
+const variants = {
+  primary:
+    'bg-[var(--color-primary)] text-white hover:opacity-90 focus:ring-[var(--color-primary)]',
+  secondary:
+    'bg-[var(--color-secondary)] text-white hover:opacity-90 focus:ring-[var(--color-secondary)]',
+  outline:
+    'border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface)]',
+};
+
+const sizes = {
+  sm: 'text-sm px-3 py-1.5',
+  md: 'text-base px-4 py-2',
+  lg: 'text-lg px-5 py-3',
+};
+
+const Button = ({
+  children,
+  variant = 'primary',
+  size = 'md',
+  loading,
+  disabled,
+  className,
+  onClick,
+  ...props
+}: ButtonProps) => {
+  return (
+    <button
+      {...props}
+      className={clsx(base, variants[variant], sizes[size], className, {
+        'opacity-50 cursor-not-allowed': disabled || loading,
+      })}
+      disabled={disabled || loading}
+      onClick={onClick}>
+      {loading && <FaSpinner className="animate-spin mr-2" />}
+      {children}
+    </button>
+  );
+};
+
+export default Button;

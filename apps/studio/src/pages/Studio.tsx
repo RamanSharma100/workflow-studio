@@ -1,7 +1,12 @@
-import WorkflowStudio from '../components/WorkflowStudio';
+import { StudioLayout } from '../components';
+import WorkflowStudio from '../components/dashboard/studio/WorkflowStudio';
 
 const StudioPage = () => {
-  return <WorkflowStudio />;
+  return (
+    <StudioLayout>
+      <WorkflowStudio />
+    </StudioLayout>
+  );
 };
 
 export default StudioPage;

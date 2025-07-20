@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { WorkflowType, WorkflowStep } from '../types/workflow.d';
+import type { WorkflowType, WorkflowStep } from '../../../types/workflow';
 
 type Props = {
   onSave: (step: Omit<WorkflowStep, 'id'>) => void;
