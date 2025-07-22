@@ -89,7 +89,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     if (!isMobile && !isTablet) {
       setSidebarOpen(!pathname.startsWith(navItems[1].href!));
     }
-  }, [pathname, isMobile, isTablet, navItems]);
+  }, [pathname, isMobile, isTablet]);
 
   return (
     <div

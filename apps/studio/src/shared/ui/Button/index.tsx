@@ -4,7 +4,13 @@ import type { ButtonHTMLAttributes } from 'react';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children: React.ReactNode;
-  variant?: 'primary' | 'secondary' | 'outline';
+  variant?:
+    | 'primary'
+    | 'secondary'
+    | 'outline'
+    | 'icon'
+    | 'iconActive'
+    | 'iconSecondary';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   disabled?: boolean;
@@ -22,6 +28,11 @@ const variants = {
     'bg-[var(--color-secondary)] text-white hover:opacity-90 focus:ring-[var(--color-secondary)]',
   outline:
     'border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface)]',
+  icon: 'p-2 rounded-full bg-transparent hover:bg-[var(--color-surface)] text-[var(--color-text)] focus:ring-[var(--color-primary)]',
+  iconActive:
+    'p-2 rounded-full bg-[var(--color-primary)] text-white focus:ring-[var(--color-primary)]',
+  iconSecondary:
+    'p-2 rounded-full bg-transparent hover:bg-[var(--color-secondary)] text-[var(--color-secondary)] focus:ring-[var(--color-secondary)]',
 };
 
 const sizes = {
