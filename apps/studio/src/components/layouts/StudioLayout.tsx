@@ -17,14 +17,7 @@ const StudioLayout = ({ children }: StudioLayoutProps) => {
       {/* main canvas  */}
       <main className="flex-1 h-full w-full bg-gray-50 overflow-hidden">
         <div className="h-full w-full flex items-center justify-center">
-          <div className="bg-white shadow-md flex flex-col gap-5 text-center items-center justify-center p-6 w-full h-full">
-            <h1 className="text-2xl font-bold text-gray-800 mb-4">
-              Welcome to the Workflow Studio
-            </h1>
-            <p className="text-gray-600">
-              This is your main canvas area where you can design and build your
-              application.
-            </p>
+          <div className="bg-white shadow-md flex flex-col gap-5 text-center items-center justify-center w-full h-full  pb-20">
             {children}
           </div>
         </div>
