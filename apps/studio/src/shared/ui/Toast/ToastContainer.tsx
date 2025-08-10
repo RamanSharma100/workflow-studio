@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 
 import type { Toast } from './ToastStore';
-import { toastStore } from '../../../context/toast.context';
+import { toastStore } from '@/context/contexts';
 
 const ToastContainer = () => {
   const [toasts, setToasts] = useState<Toast[]>([]);

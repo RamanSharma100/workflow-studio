@@ -1,30 +1,37 @@
 import { FaPlusSquare } from 'react-icons/fa';
 import { Button, Edge } from '../../../../shared';
 import type { WorkflowStep } from '../../../../types/workflow';
+import { FaTrash } from 'react-icons/fa6';
+import Node from './Node';
 
 export const NodeTree = ({
   node,
   onAddChild,
+  onDeleteChild,
 }: {
   node: WorkflowStep;
   onAddChild: (id: string) => void;
+  onDeleteChild: (id: string) => void;
 }) => {
   return (
     <div className="ml-6 relative">
       {/* Node box */}
       <div className="flex items-center gap-2 py-2 relative">
-        <div className="rounded border px-4 py-2 bg-white shadow min-w-[160px]">
-          <div className="flex justify-between items-center">
-            <span className="font-medium">{node.title}</span>
-          </div>
-          <p className="text-xs text-gray-500">{node.type}</p>
-        </div>
+        <Node {...node} />
         {node.type !== 'end' && (
           <Button
             variant="outline"
             className="!p-2"
             onClick={() => onAddChild(node.id)}>
             <FaPlusSquare />
+          </Button>
+        )}
+        {!['end', 'root'].includes(node.type) && (
+          <Button
+            variant="primary"
+            className="!p-2 bg-red-500"
+            onClick={() => onDeleteChild(node.id)}>
+            <FaTrash />
           </Button>
         )}
       </div>
@@ -35,7 +42,11 @@ export const NodeTree = ({
           <div key={child.id}>
             {/* Optional: Render visual edge line */}
             <Edge sourceX={0} sourceY={0} targetX={0} targetY={0} />
-            <NodeTree node={child} onAddChild={onAddChild} />
+            <NodeTree
+              node={child}
+              onAddChild={onAddChild}
+              onDeleteChild={onDeleteChild}
+            />
           </div>
         ))}
       </div>

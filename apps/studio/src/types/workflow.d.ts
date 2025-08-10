@@ -14,6 +14,7 @@ export type WorkflowStep = {
   id: string;
   type: WorkflowType;
   app: WorkflowApps;
+  src?: 'chrome' | 'firefox' | 'safari';
   selector?: string;
   value?: string;
   time?: number;
@@ -23,6 +24,8 @@ export type WorkflowStep = {
     position: NodePosition;
   };
   parentId?: string;
+  status?: 'idle' | 'running' | 'success' | 'failed' | '';
+  remark?: string;
 };
 
 export type NodePosition = {

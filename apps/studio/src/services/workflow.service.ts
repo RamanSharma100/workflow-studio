@@ -1,9 +1,11 @@
-import { TreeArrayHelpers } from '../utils/tree.helpers';
-
 import type { Dispatch } from 'react';
-import type { WorkflowStep } from '../types/workflow';
-import type { FlowAction } from '../types/flowstate';
 
+import type { WorkflowStep } from '@/types/workflow';
+import type { FlowAction } from '@/types/flowstate';
+import type { UseAPIReturn } from '@/hooks/useAPI';
+import type { ToastContextProps } from '@/context/contexts';
+
+import { TreeArrayHelpers } from '@/utils/tree.helpers';
 export class WorkflowService {
   static addStep = async (
     step: WorkflowStep,
@@ -13,5 +15,34 @@ export class WorkflowService {
     steps = TreeArrayHelpers.addNode(steps, step);
 
     dispatch({ type: 'ADD_STEP', payload: steps });
+    dispatch({ type: 'SET_SELECTED_STEP', payload: step.id });
+  };
+
+  static deleteStep = async (
+    id: string,
+    steps: WorkflowStep[],
+    dispatch: Dispatch<FlowAction>
+  ): Promise<void> => {
+    steps = TreeArrayHelpers.deleteNode(steps, id);
+
+    dispatch({ type: 'UPDATE_STEP', payload: steps });
+  };
+
+  static run = async (
+    api: UseAPIReturn,
+    nodes: WorkflowStep[],
+    toast: ToastContextProps
+  ) => {
+    if (nodes[0].children?.length === 0) {
+      return toast.error('Please add alteast one action to run worflow');
+    }
+    const res = await api.post(`/agent/trigger`, {
+      workflow: nodes,
+    });
+
+    console.log('Trigger response:', res.data);
+
+    const txt = res.data.text || res.data;
+    console.log('Trigger response:', txt);
   };
 }

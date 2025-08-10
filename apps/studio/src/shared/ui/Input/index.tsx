@@ -5,7 +5,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
   error?: string;
   type?: string;
-  value?: string;
+  value?: string | number;
   disabled?: boolean;
   className?: string;
   placeholder?: string;

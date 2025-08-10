@@ -86,6 +86,16 @@ export class TreeArrayHelpers {
     return undefined;
   };
 
+  static findNodeById = <
+    T extends { id: S },
+    S extends string | number | undefined = string
+  >(
+    nodes: T[],
+    id: S
+  ) => {
+    return TreeArrayHelpers.findNode(nodes, id);
+  };
+
   static addNode = <
     T extends { id: S; parentId?: S; children?: T[] },
     S extends string | number = string
@@ -116,5 +126,60 @@ export class TreeArrayHelpers {
       }
       return node;
     });
+  };
+
+  static updateNode = <
+    T extends { id: S; parentId?: S; children?: T[] },
+    S extends string | number = string
+  >(
+    nodes: T[],
+    id: S,
+    updatedNode: T
+  ): T[] => {
+    return nodes.map((node: T) => {
+      if (node.id === id) {
+        console.log('This is the node to update', node);
+        return updatedNode;
+      }
+      if (node.children) {
+        return {
+          ...node,
+          children: TreeArrayHelpers.updateNode(
+            node.children as any,
+            id as any,
+            updatedNode as any
+          ),
+        };
+      }
+      return node;
+    });
+  };
+
+  static deleteNode = <
+    T extends { id: S; parentId?: S; children?: T[] },
+    S extends string | number = string
+  >(
+    nodes: T[],
+    id: S
+  ): T[] => {
+    return nodes.reduce((acc: T[], node: T) => {
+      if (node.id === id) {
+        return acc; // Skip the node to delete
+      }
+      if (node.children) {
+        const updatedChildren = TreeArrayHelpers.deleteNode(
+          node.children as any,
+          id as any
+        );
+        return [
+          ...acc,
+          {
+            ...node,
+            children: updatedChildren.length > 0 ? updatedChildren : undefined,
+          },
+        ];
+      }
+      return [...acc, node];
+    }, []);
   };
 }

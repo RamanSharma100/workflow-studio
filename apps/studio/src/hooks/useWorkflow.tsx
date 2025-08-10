@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { WorkflowContext } from '../context/workflow.context';
+import { WorkflowContext } from '../context/contexts';
 
 const useWorkflow = () => {
   const context = useContext(WorkflowContext);

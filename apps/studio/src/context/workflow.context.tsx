@@ -1,12 +1,7 @@
-import {
-  createContext,
-  useReducer,
-  type ReactNode,
-  type Dispatch,
-} from 'react';
+import { useReducer, type ReactNode } from 'react';
 import type { FlowAction, FlowState } from '../types/flowstate';
 import { v4 as uuidv4 } from 'uuid';
-import type { WorkflowStep } from '../types/workflow';
+import { WorkflowContext } from './contexts';
 
 const steps: FlowState['steps'] = [
   {
@@ -78,11 +73,6 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
       return state;
   }
 };
-
-export const WorkflowContext = createContext<{
-  state: FlowState;
-  dispatch: Dispatch<FlowAction>;
-} | null>(null);
 
 const WorkflowProvider = ({ children }: { children: ReactNode }) => {
   const [state, dispatch] = useReducer(reducer, initialState);

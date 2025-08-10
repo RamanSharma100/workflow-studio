@@ -28,11 +28,11 @@ const variants = {
     'bg-[var(--color-secondary)] text-white hover:opacity-90 focus:ring-[var(--color-secondary)]',
   outline:
     'border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface)]',
-  icon: 'p-2 rounded-full bg-transparent hover:bg-[var(--color-surface)] text-[var(--color-text)] focus:ring-[var(--color-primary)]',
+  icon: 'rounded-full bg-transparent hover:bg-[var(--color-surface)] text-[var(--color-text)] focus:ring-[var(--color-primary)]',
   iconActive:
-    'p-2 rounded-full bg-[var(--color-primary)] text-white focus:ring-[var(--color-primary)]',
+    'rounded-full bg-[var(--color-primary)] text-white focus:ring-[var(--color-primary)]',
   iconSecondary:
-    'p-2 rounded-full bg-transparent hover:bg-[var(--color-secondary)] text-[var(--color-secondary)] focus:ring-[var(--color-secondary)]',
+    'rounded-full bg-transparent hover:bg-[var(--color-secondary)] text-[var(--color-secondary)] focus:ring-[var(--color-secondary)]',
 };
 
 const sizes = {
@@ -54,9 +54,18 @@ const Button = ({
   return (
     <button
       {...props}
-      className={clsx(base, variants[variant], sizes[size], className, {
-        'opacity-50 cursor-not-allowed': disabled || loading,
-      })}
+      className={clsx(
+        base,
+        variants[variant],
+        sizes[size],
+        className,
+        {
+          'opacity-50 cursor-not-allowed': disabled || loading,
+        },
+        {
+          'd-flex items-center justify-center': !loading,
+        }
+      )}
       disabled={disabled || loading}
       onClick={onClick}>
       {loading && <FaSpinner className="animate-spin mr-2" />}
