@@ -32,7 +32,11 @@ const Signup = () => {
     },
   });
 
-  const { signUp, error: err } = useAuth();
+  const {
+    signUp,
+    state: { error: err },
+    dispatch,
+  } = useAuth();
 
   const navigate = useNavigate();
   const { error, success } = useToast();
@@ -43,6 +47,7 @@ const Signup = () => {
       error('Signup failed. Please try again.');
       return;
     }
+    dispatch({ type: 'SET_ERROR', payload: null });
     success('Signup successful! Please verify your email.');
     navigate('/login');
   };

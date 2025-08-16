@@ -11,6 +11,7 @@ export type UseAPIReturn = {
 
 const useAPI = (auth: boolean = false): UseAPIReturn => {
   const { session } = useAuth();
+  console.log(session);
 
   const getHeaders = () => {
     const headers: Record<string, string> = {

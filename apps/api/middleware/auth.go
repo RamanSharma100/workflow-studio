@@ -19,7 +19,7 @@ type RefreshTokenResponse struct {
 	AccessToken  string `json:"access_token"`
 }
 
-func validateAgentRefreshToken(db *pgx.Conn, agentID string) (RefreshTokenResponse, error) {
+func ValidateAgentRefreshToken(db *pgx.Conn, agentID string) (RefreshTokenResponse, error) {
 
 	var refreshToken string
 	err := db.QueryRow(context.Background(), `
@@ -90,7 +90,7 @@ func validateAgentRefreshToken(db *pgx.Conn, agentID string) (RefreshTokenRespon
 
 	refreshTokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"agent_id": agentID,
-		"exp":      tokenExpires + 7*24*60*60, // 7 days
+		"exp":      tokenExpires + 30*24*60*60, // 7 days
 	})
 	newRefreshToken, err := refreshTokenObj.SignedString([]byte(os.Getenv("AGENT_JWT_SECRET")))
 	if err != nil {
@@ -256,9 +256,9 @@ func ValidateAgentToken(db *pgx.Conn, h http.Handler) http.Handler {
 
 		if err != nil || !parsedToken.Valid {
 			// Handle refresh token if access token is invalid
-
-			resp, err = validateAgentRefreshToken(db, agentID)
+			resp, err = ValidateAgentRefreshToken(db, agentID)
 			if err != nil {
+				fmt.Println("Failed to validate refresh token:", err)
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 				return
 			}

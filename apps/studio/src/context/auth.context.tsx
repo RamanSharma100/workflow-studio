@@ -1,45 +1,7 @@
-import { createContext, useEffect, useReducer } from 'react';
+import { useEffect, useReducer } from 'react';
 
 import { supabase } from '../helpers/supabase';
-import type { Session, User } from '@supabase/supabase-js';
-
-type AuthContextType = {
-  user: User | null;
-  session: Session | null;
-  signIn: (email: string, password: string) => Promise<void>;
-  signOut: () => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
-  isLoading: boolean;
-  error: string | null;
-  isAuthenticated: boolean;
-};
-
-export const AuthContext = createContext<AuthContextType>({
-  user: null,
-  session: null,
-  signIn: async () => {},
-  signOut: async () => {},
-  signUp: async () => {},
-  isLoading: false,
-  error: null,
-  isAuthenticated: false,
-});
-
-type InitialStateType = {
-  user: User | null;
-  session: Session | null;
-  isLoading: boolean;
-  error: string | null;
-  isAuthenticated: boolean;
-};
-
-const initialState: InitialStateType = {
-  user: null,
-  session: null,
-  isLoading: true,
-  error: null,
-  isAuthenticated: false,
-};
+import { AuthContext, initialState, type InitialStateType } from './contexts';
 
 const authReducer = (
   state: InitialStateType,
@@ -49,9 +11,9 @@ const authReducer = (
     case 'SET_USER':
       return {
         ...state,
-        user: action.payload.user,
-        session: action.payload.session,
-        isAuthenticated: !!action.payload.user,
+        user: action.payload?.user,
+        session: action.payload?.session,
+        isAuthenticated: !!action.payload?.user,
       };
     case 'SET_LOADING':
       return {
@@ -84,6 +46,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (error) throw error;
       dispatch({ type: 'SET_USER', payload: { user, session } });
     } catch (error: any) {
+      console.log('error', error);
       dispatch({ type: 'SET_ERROR', payload: error.message });
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
@@ -122,14 +85,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const getUser = async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user || session) {
-      dispatch({ type: 'SET_USER', payload: { user, session } });
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      console.log('here session', session);
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      console.log('here user', user);
+      if (user || session) {
+        dispatch({ type: 'SET_USER', payload: { user, session } });
+      }
+    } catch (error: any) {
+      console.error('Get user error:', error);
+      dispatch({ type: 'SET_ERROR', payload: error.message });
+    } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
     }
   };
@@ -139,10 +110,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (event, session) => {
-        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        if (
+          event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED' ||
+          event === 'INITIAL_SESSION'
+        ) {
           dispatch({
             type: 'SET_USER',
             payload: { user: session?.user || null, session },
+          });
+        } else if (event === 'SIGNED_OUT') {
+          dispatch({
+            type: 'SET_USER',
+            payload: { user: null, session: null },
           });
         }
       }
@@ -164,6 +144,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         isLoading: state.isLoading,
         error: state.error,
         isAuthenticated: state.isAuthenticated,
+        state,
+        dispatch,
       }}>
       {children}
     </AuthContext.Provider>

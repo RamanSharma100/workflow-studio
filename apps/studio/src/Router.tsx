@@ -19,6 +19,7 @@ const ProtectedRoute = ({
   isPrivate?: boolean;
 }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  console.log(isAuthenticated, isLoading);
   const location = useLocation();
   const { pathname, search } = location;
 

@@ -3,6 +3,7 @@ import { createContext, type Dispatch } from 'react';
 import { ToastStore } from '@/shared';
 import type { FlowAction, FlowState } from '@/types/flowstate';
 import type { ToastType } from '@/shared/ui/Toast/ToastStore';
+import type { Session, User } from '@supabase/supabase-js';
 
 export const toastStore = new ToastStore();
 export const WorkflowContext = createContext<{
@@ -21,3 +22,45 @@ export type ToastContextProps = {
 export const ToastContext = createContext<ToastContextProps | undefined>(
   undefined
 );
+
+export type InitialStateType = {
+  user: User | null;
+  session: Session | null;
+  isLoading: boolean;
+  error: string | null;
+  isAuthenticated: boolean;
+};
+
+export type AuthContextType = {
+  user: User | null;
+  session: Session | null;
+  signIn: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  isLoading: boolean;
+  error: string | null;
+  isAuthenticated: boolean;
+  state: InitialStateType;
+  dispatch: Dispatch<any>;
+};
+
+export const initialState: InitialStateType = {
+  user: null,
+  session: null,
+  isLoading: true,
+  error: null,
+  isAuthenticated: false,
+};
+
+export const AuthContext = createContext<AuthContextType>({
+  user: null,
+  session: null,
+  signIn: async () => {},
+  signOut: async () => {},
+  signUp: async () => {},
+  isLoading: false,
+  error: null,
+  isAuthenticated: false,
+  state: initialState,
+  dispatch: () => {},
+});

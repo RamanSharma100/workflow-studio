@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,8 +22,14 @@ const Login = () => {
   });
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirect = searchParams.get('redirect') || '/dashboard/studio';
 
-  const { signIn, error: err } = useAuth();
+  const {
+    signIn,
+    state: { error: err },
+    dispatch,
+  } = useAuth();
   const { error, success } = useToast();
 
   const onSubmit = async (data: LoginFormInputs) => {
@@ -32,8 +38,9 @@ const Login = () => {
       error('Login failed. Please check your credentials.');
       return;
     }
+    dispatch({ type: 'SET_ERROR', payload: null });
     success('Login successful!');
-    navigate('/studio');
+    navigate(redirect);
   };
 
   return (

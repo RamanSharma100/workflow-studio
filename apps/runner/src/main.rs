@@ -19,6 +19,7 @@ struct Args {
 #[derive(Deserialize)]
 struct Required {
     agent_temp_id: String,
+    agent_id: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -27,13 +28,19 @@ struct Response {
     token: String,
 }
 
-async fn fetch_from_api(api_url: &str) -> (String, String) {
+async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&str>) -> (String, String) {
     let stream_url = &format!("{}/api/agent/init", api_url);
+    if let Some(agent_id) = agent_id {
+        stream_url.push_str(&format!("?agent_id={}", agent_id));
+    }
     println!("🔌 Connecting to: {}", stream_url);
 
-    let client = ClientBuilder::for_url(&stream_url)
-        .unwrap()
-        .build();
+     let mut builder = ClientBuilder::for_url(stream_url)?;
+
+    if let Some(token) = token {
+        builder = builder.header("Authorization", &format!("Bearer {}", token));
+    }
+    let client = builder.build();
     let mut stream = client.stream();
 
     while let Some(event) = stream.next().await {
@@ -51,7 +58,15 @@ async fn fetch_from_api(api_url: &str) -> (String, String) {
                     println!("==> Please login here: {}", url);
                     let _ = open::that(&url);
                 }
-                if ev.event_type == "registered"{
+                if ev.event_type == "login_required" {
+                    let reg: Required = serde_json::from_str(&ev.data)
+                        .expect("Failed to parse login_required event data");
+                    let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
+                    let url = format!("{}/oauth?agent_id={}", api_url, reg.agent_id);
+                    println!("==> Please login here: {}", url);
+                    let _ = open::that(&url);
+                }
+                if ev.event_type == "registered" || ev.event_type == "logged_in" {
                     let reg: Response = serde_json::from_str(&ev.data)
                         .expect("Failed to parse registered event data");
                     println!("==> Registered as {}", reg.agent_id);
@@ -107,7 +122,18 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
                 eprintln!("❌ SSE error: {}", err);
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
                 println!("🔄 Reconnecting to SSE...");
-                Box::pin(connect_to_sse(agent_id, token, args)).await;
+                // check if 401
+                if err.to_string().contains("401 Unauthorized") {
+                    println!("⚠️ Unauthorized, fetching new token...");
+                    let (new_agent_id, new_token) = fetch_from_api(&args.api_url, agent_id, token).await;
+                    if new_agent_id.is_empty() || new_token.is_empty() {
+                        eprintln!("❌ Failed to fetch new token, exiting...");
+                        return;
+                    }
+                    println!("🔑 New token fetched, reconnecting...");
+                }else{
+                    Box::pin(connect_to_sse(agent_id, token, args)).await;
+                }
             }
         }
     }

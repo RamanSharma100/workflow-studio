@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"server/db"
@@ -22,6 +23,16 @@ type SSEEvent struct {
 	TempID string `json:"agent_temp_id"`
 }
 
+type LoginSuccessSSEEvent struct {
+	Type  string `json:"type"`
+	Token string `json:"token"`
+}
+
+type LoginRequiredSSEEvent struct {
+	Type    string `json:"type"`
+	AgentID string `json:"agent_id"`
+}
+
 var tempAgents = make(map[string]chan string)
 
 func InitAgent(w http.ResponseWriter, r *http.Request) {
@@ -32,14 +43,41 @@ func InitAgent(w http.ResponseWriter, r *http.Request) {
 
 	println("StreamInit called")
 
-	tempID := fmt.Sprintf("agent_%d", rand.Intn(100000))
+	agentID := r.URL.Query().Get("agent_id")
+	var tempID string
 	ch := make(chan string)
-	tempAgents[tempID] = ch
+	if agentID == "" {
+		tempID = fmt.Sprintf("agent_%d", rand.Intn(100000))
 
-	event := SSEEvent{TempID: tempID}
-	payload, _ := json.Marshal(event)
-	fmt.Fprintf(w, "event: register_required\ndata: %s\n\n", payload)
-	flusher.Flush()
+		tempAgents[tempID] = ch
+
+		event := SSEEvent{TempID: tempID}
+		payload, _ := json.Marshal(event)
+		fmt.Fprintf(w, "event: register_required\ndata: %s\n\n", payload)
+		flusher.Flush()
+	}
+	if agentID != "" {
+		token, err := checkAgentLogin(w, r, agentID)
+		if err != nil {
+			event := LoginRequiredSSEEvent{
+				Type:    "login_required",
+				AgentID: agentID,
+			}
+			payload, _ := json.Marshal(event)
+			fmt.Fprintf(w, "event: login_required\ndata: %s\n\n", payload)
+			flusher.Flush()
+		}
+		if token != "" {
+			event := LoginSuccessSSEEvent{
+				Type:  "logged_in",
+				Token: token,
+			}
+			payload, _ := json.Marshal(event)
+			fmt.Fprintf(w, "event: logged_in\ndata: %s\n\n", payload)
+			flusher.Flush()
+		}
+		return
+	}
 
 	select {
 	case response := <-ch:
@@ -141,4 +179,72 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 		"message":  "Agent confirmed successfully",
 	}
 	json.NewEncoder(w).Encode(response)
+}
+
+func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (string, error) {
+	secret := os.Getenv("AGENT_JWT_SECRET")
+	if secret == "" {
+		http.Error(w, "JWT secret not set", http.StatusInternalServerError)
+		return "", errors.New("JWT secret not set")
+	}
+	token := r.Header.Get("Authorization")
+	if token == "" {
+		return "", errors.New("login required")
+	}
+
+	var existingAgentToken string
+	err := db.Conn.QueryRow(r.Context(), `SELECT token_hash FROM agents WHERE name = $1 AND revoked = false`, agentID).Scan(&existingAgentToken)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", errors.New("agent not found")
+		}
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return "", err
+	}
+	if existingAgentToken == "" {
+		event := SSEEvent{
+			Type:   "register_required",
+			TempID: agentID,
+		}
+
+		payload, _ := json.Marshal(event)
+		fmt.Fprintf(w, "event: register_required\ndata: %s\n\n", payload)
+		return "", nil
+	}
+
+	token = strings.TrimPrefix(token, "Bearer ")
+	pasedToken, err := jwt.Parse(token, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return []byte(secret), nil
+	})
+
+	var resp middleware.RefreshTokenResponse
+	if err != nil || !pasedToken.Valid {
+		resp, err = middleware.ValidateAgentRefreshToken(db.Conn, agentID)
+		if err != nil {
+			fmt.Println("Failed to validate refresh token:", err)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return "", err
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+		return resp.AccessToken, nil
+	}
+
+	claims, ok := pasedToken.Claims.(jwt.MapClaims)
+	if !ok || !pasedToken.Valid {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return "", errors.New("invalid token")
+	}
+	agentIDFromToken, ok := claims["agent_id"].(string)
+	if !ok || agentIDFromToken != agentID {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return "", errors.New("agent ID mismatch")
+	}
+
+	fmt.Println("Agent ID from token:", agentIDFromToken)
+	return existingAgentToken, nil
 }
