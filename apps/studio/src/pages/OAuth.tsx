@@ -24,12 +24,13 @@ const OAuthPage = () => {
   }>();
   const { success: successMessage, error } = useToast();
 
-  const agentId = searchParams.get('agent_temp_id');
+  const agentId = searchParams.get('agent_id');
+  const tempAgentId = searchParams.get('agent_temp_id');
 
   const navigate = useNavigate();
 
   const handleAgentAuth = async () => {
-    if (!agentId) {
+    if (!agentId && !tempAgentId) {
       console.error('No agent ID provided');
       return;
     }
@@ -37,7 +38,7 @@ const OAuthPage = () => {
     try {
       const response = await axios.post(
         `${import.meta.env.VITE_APP_BACKEND_URL}/api/agent/confirm`,
-        { agent_id: agentId },
+        { agent_id: agentId || '', temp_id: tempAgentId || '' },
         {
           headers: {
             'Content-Type': 'application/json',

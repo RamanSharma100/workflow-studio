@@ -4,6 +4,7 @@ use futures_util::stream::StreamExt;
 use serde::{Deserialize, Serialize};
 // use std::error::Error; // Removed unused import
 use serde_json;
+use open;
 
 mod agent;
 mod types;
@@ -19,31 +20,37 @@ struct Args {
 #[derive(Deserialize)]
 struct Required {
     agent_temp_id: String,
+}
+#[derive(Deserialize)]
+struct LoginRequired {
     agent_id: String,
 }
-
 #[derive(Deserialize, Serialize)]
 struct Response {
     agent_id: String,
     token: String,
 }
 
-async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&str>) -> (String, String) {
-    let stream_url = &format!("{}/api/agent/init", api_url);
+async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&str>) -> Result<(String, String), Box<dyn std::error::Error>> {
+    let mut stream_url = format!("{}/api/agent/init", api_url);
     if let Some(agent_id) = agent_id {
         stream_url.push_str(&format!("?agent_id={}", agent_id));
     }
     println!("🔌 Connecting to: {}", stream_url);
 
-     let mut builder = ClientBuilder::for_url(stream_url)?;
-
+    let mut builder = ClientBuilder::for_url(&stream_url)?;
     if let Some(token) = token {
-        builder = builder.header("Authorization", &format!("Bearer {}", token));
+        builder = builder.header("Authorization", &format!("Bearer {}", token))?;
     }
     let client = builder.build();
     let mut stream = client.stream();
 
+    let mut waiting_for_auth = false;
+    let mut current_agent_id: Option<String> = agent_id.map(|s| s.to_string());
+
     while let Some(event) = stream.next().await {
+        
+
         match event {
             Ok(SSE::Event(ev)) => {
                 println!("Received event: {:?}", ev);
@@ -57,14 +64,17 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                     let url = format!("{}/oauth?agent_temp_id={}", api_url, reg.agent_temp_id);
                     println!("==> Please login here: {}", url);
                     let _ = open::that(&url);
+                    waiting_for_auth = true;
                 }
                 if ev.event_type == "login_required" {
-                    let reg: Required = serde_json::from_str(&ev.data)
+                    let reg: LoginRequired = serde_json::from_str(&ev.data)
                         .expect("Failed to parse login_required event data");
+                    current_agent_id = Some(reg.agent_id.clone());
                     let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
                     let url = format!("{}/oauth?agent_id={}", api_url, reg.agent_id);
                     println!("==> Please login here: {}", url);
                     let _ = open::that(&url);
+                    println!("⏳ Waiting for authentication to complete...");
                 }
                 if ev.event_type == "registered" || ev.event_type == "logged_in" {
                     let reg: Response = serde_json::from_str(&ev.data)
@@ -75,20 +85,42 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                         token: reg.token.clone()
                     }
                     .save();
-                    return (reg.agent_id, reg.token);
+                    return Ok((reg.agent_id, reg.token));
                 }
             },
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
-                // try to reconnect
+                // If we get an EOF and we were waiting for authentication, retry with the agent_id
+                if err.to_string().contains("eof") || err.to_string().contains("EOF") {
+                    if waiting_for_auth && current_agent_id.is_some() {
+                        println!("🔄 Connection closed during auth, retrying with agent_id...");
+                        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                        return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref(), token)).await;
+                    } else {
+                        println!("🔄 Connection closed, retrying...");
+                        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                        return Box::pin(fetch_from_api(api_url, agent_id, token)).await;
+                    }
+                }
+                // For other errors, wait and retry
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
                 println!("🔄 Reconnecting to SSE...");
-                return Box::pin(fetch_from_api(api_url)).await;
+                return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref().or(agent_id), token)).await;
             },
             _ => continue,
         }
     }
-    ("".to_string(), "".to_string())
+    
+    // If we reach here, the stream ended without getting a registered/logged_in event
+    if waiting_for_auth && current_agent_id.is_some() {
+        println!("⚠️ Stream ended during auth, retrying with agent_id...");
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref(), token)).await;
+    } else {
+        println!("⚠️ Stream ended unexpectedly, retrying...");
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        return Box::pin(fetch_from_api(api_url, agent_id, token)).await;
+    }
 }
 
 async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
@@ -125,13 +157,21 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
                 // check if 401
                 if err.to_string().contains("401 Unauthorized") {
                     println!("⚠️ Unauthorized, fetching new token...");
-                    let (new_agent_id, new_token) = fetch_from_api(&args.api_url, agent_id, token).await;
-                    if new_agent_id.is_empty() || new_token.is_empty() {
-                        eprintln!("❌ Failed to fetch new token, exiting...");
-                        return;
+                    match Box::pin(fetch_from_api(&args.api_url, Some(agent_id), Some(token))).await {
+                        Ok((new_agent_id, new_token)) => {
+                            if new_agent_id.is_empty() || new_token.is_empty() {
+                                eprintln!("❌ Failed to fetch new token, exiting...");
+                                return;
+                            }
+                            println!("🔑 New token fetched, reconnecting...");
+                            Box::pin(connect_to_sse(&new_agent_id, &new_token, args)).await;
+                        },
+                        Err(e) => {
+                            eprintln!("❌ Error fetching new token: {}, exiting...", e);
+                            return;
+                        }
                     }
-                    println!("🔑 New token fetched, reconnecting...");
-                }else{
+                } else {
                     Box::pin(connect_to_sse(agent_id, token, args)).await;
                 }
             }
@@ -147,7 +187,13 @@ async fn main() {
         Some(cfg) => {
             if cfg.agent_id.is_empty() || cfg.token.is_empty() {
                 println!("⚠️ Config found but agent_id or token is empty, fetching from API...");
-                fetch_from_api(&args.api_url).await
+                match Box::pin(fetch_from_api(&args.api_url, None, None)).await {
+                    Ok((id, token)) => (id, token),
+                    Err(e) => {
+                        eprintln!("❌ Error fetching from API: {}", e);
+                        return;
+                    }
+                }
             } else {
                 println!("🔧 Loaded config: {:?}", cfg);
                 (cfg.agent_id, cfg.token)
@@ -155,7 +201,13 @@ async fn main() {
         },
         None => {
             println!("⚠️ No config found, fetching from API...");
-            fetch_from_api(&args.api_url).await
+            match Box::pin(fetch_from_api(&args.api_url, None, None)).await {
+                Ok((id, token)) => (id, token),
+                Err(e) => {
+                    eprintln!("❌ Error fetching from API: {}", e);
+                    return;
+                }
+            }
         }
     };
 

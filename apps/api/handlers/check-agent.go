@@ -58,6 +58,7 @@ func InitAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if agentID != "" {
 		token, err := checkAgentLogin(w, r, agentID)
+		tempAgents[agentID] = ch
 		if err != nil {
 			event := LoginRequiredSSEEvent{
 				Type:    "login_required",
@@ -75,29 +76,54 @@ func InitAgent(w http.ResponseWriter, r *http.Request) {
 			payload, _ := json.Marshal(event)
 			fmt.Fprintf(w, "event: logged_in\ndata: %s\n\n", payload)
 			flusher.Flush()
+			return
 		}
-		return
 	}
 
 	select {
 	case response := <-ch:
-		fmt.Fprintf(w, "event: registered\ndata: %s\n\n", response)
-		flusher.Flush()
+		if agentID != "" {
+			fmt.Fprintf(w, "event: logged_in\ndata: %s\n\n", response)
+			flusher.Flush()
+			delete(tempAgents, agentID)
+		} else {
+			fmt.Fprintf(w, "event: registered\ndata: %s\n\n", response)
+			flusher.Flush()
+			delete(tempAgents, tempID)
+		}
 	case <-time.After(60 * 60 * time.Second):
 		fmt.Fprintf(w, "event: timeout\ndata: {}\n\n")
-		delete(tempAgents, tempID)
+		if agentID != "" {
+			delete(tempAgents, agentID)
+		} else {
+			delete(tempAgents, tempID)
+		}
 	}
 }
 
 func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 	type Req struct {
-		TempID string `json:"agent_id"`
+		TempID  string `json:"temp_id"`
+		AgentID string `json:"agent_id"`
 	}
 
 	var body Req
 	json.NewDecoder(r.Body).Decode(&body)
 
-	agentID := fmt.Sprintf("agent_%d", rand.Intn(1000000))
+	if body.TempID == "" && body.AgentID == "" {
+		http.Error(w, "TempID or AgentID is required", http.StatusBadRequest)
+		return
+	}
+
+	var agentID string
+	id := body.TempID
+
+	if body.AgentID != "" {
+		agentID = body.AgentID
+		id = agentID
+	} else {
+		agentID = fmt.Sprintf("agent_%d", rand.Intn(1000000))
+	}
 
 	secret := os.Getenv("AGENT_JWT_SECRET")
 	if secret == "" {
@@ -151,6 +177,13 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 			"status":   "success",
 			"message":  "Agent already exists",
 		}
+		msg := fmt.Sprintf(`{"agent_id": "%s", "token": "%s"}`, agentID, token)
+
+		if ch, ok := tempAgents[id]; ok {
+			ch <- msg
+			delete(tempAgents, id)
+		}
+
 		json.NewEncoder(w).Encode(response)
 		return
 	}
@@ -161,18 +194,16 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 	`, agentID, userID, token, time.Unix(tokenExpires, 0), refreshTokenString)
 	if err != nil {
 		fmt.Println("Error inserting agent:", err)
-		http.Error(w, "Database insert error", http.StatusInternalServerError)
 		return
 	}
 
 	msg := fmt.Sprintf(`{"agent_id": "%s", "token": "%s"}`, agentID, token)
-	if ch, ok := tempAgents[body.TempID]; ok {
+	if ch, ok := tempAgents[id]; ok {
 		ch <- msg
-		delete(tempAgents, body.TempID)
+		delete(tempAgents, id)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
 	response := map[string]string{
 		"agent_id": agentID,
 		"status":   "success",
@@ -182,6 +213,7 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 }
 
 func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (string, error) {
+	fmt.Println("Checking agent login for:", agentID)
 	secret := os.Getenv("AGENT_JWT_SECRET")
 	if secret == "" {
 		http.Error(w, "JWT secret not set", http.StatusInternalServerError)
@@ -198,7 +230,7 @@ func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (st
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", errors.New("agent not found")
 		}
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		fmt.Println("Error querying agent token:", err)
 		return "", err
 	}
 	if existingAgentToken == "" {
@@ -224,8 +256,10 @@ func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (st
 	if err != nil || !pasedToken.Valid {
 		resp, err = middleware.ValidateAgentRefreshToken(db.Conn, agentID)
 		if err != nil {
+			// If refresh token is invalid, then revoke the agent from db
+			_, _ = db.Conn.Exec(r.Context(), `UPDATE agents SET revoked = true WHERE name = $1 and revoked = false`, agentID)
+
 			fmt.Println("Failed to validate refresh token:", err)
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return "", err
 		}
 
@@ -236,12 +270,10 @@ func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (st
 
 	claims, ok := pasedToken.Claims.(jwt.MapClaims)
 	if !ok || !pasedToken.Valid {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return "", errors.New("invalid token")
 	}
 	agentIDFromToken, ok := claims["agent_id"].(string)
 	if !ok || agentIDFromToken != agentID {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return "", errors.New("agent ID mismatch")
 	}
 

@@ -273,6 +273,10 @@ func ValidateAgentToken(db *pgx.Conn, h http.Handler) http.Handler {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
+		if claims["agent_id"] != agentID {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
 		ctx := r.Context()
 		ctx = context.WithValue(ctx, ContextKey("agentID"), agentID)
 		if resp.RefreshToken != "" {

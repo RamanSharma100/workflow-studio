@@ -9,9 +9,7 @@ export class TreeArrayHelpers {
     const path: number[] = [];
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      console.log('Checking node:', node.id, 'against parentId:', currentId);
       if (node.id === currentId) {
-        console.log('Found node with parentId:', currentId, 'at index:', i);
         path.push(i);
         return path;
       }
@@ -138,7 +136,6 @@ export class TreeArrayHelpers {
   ): T[] => {
     return nodes.map((node: T) => {
       if (node.id === id) {
-        console.log('This is the node to update', node);
         return updatedNode;
       }
       if (node.children) {

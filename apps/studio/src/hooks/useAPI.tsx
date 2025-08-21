@@ -11,7 +11,6 @@ export type UseAPIReturn = {
 
 const useAPI = (auth: boolean = false): UseAPIReturn => {
   const { session } = useAuth();
-  console.log(session);
 
   const getHeaders = () => {
     const headers: Record<string, string> = {
@@ -34,32 +33,28 @@ const useAPI = (auth: boolean = false): UseAPIReturn => {
   };
 
   const post = async (url: string, data?: Record<string, any>) => {
-    const response = await axiosClient.post(url, data, {
+    return axiosClient.post(url, data, {
       headers: getHeaders(),
     });
-    return response.data;
   };
 
   const put = async (url: string, data?: Record<string, any>) => {
-    const response = await axiosClient.put(url, data, {
+    return axiosClient.put(url, data, {
       headers: getHeaders(),
     });
-    return response.data;
   };
 
   const del = async (url: string, params?: Record<string, any>) => {
-    const response = await axiosClient.delete(url, {
+    return axiosClient.delete(url, {
       headers: getHeaders(),
       params,
     });
-    return response.data;
   };
 
   const patch = async (url: string, data?: Record<string, any>) => {
-    const response = await axiosClient.patch(url, data, {
+    return axiosClient.patch(url, data, {
       headers: getHeaders(),
     });
-    return response.data;
   };
 
   return {

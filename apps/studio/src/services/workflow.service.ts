@@ -40,9 +40,8 @@ export class WorkflowService {
       workflow: nodes,
     });
 
-    console.log('Trigger response:', res.data);
-
-    const txt = res.data.text || res.data;
+    const txt = res?.data?.text || res?.data?.message || res?.data || res;
     console.log('Trigger response:', txt);
+    toast.success(txt);
   };
 }

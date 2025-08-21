@@ -89,11 +89,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      console.log('here session', session);
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      console.log('here user', user);
       if (user || session) {
         dispatch({ type: 'SET_USER', payload: { user, session } });
       }
