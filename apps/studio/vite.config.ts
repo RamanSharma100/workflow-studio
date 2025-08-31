@@ -11,4 +11,7 @@ export default defineConfig({
       '@': resolve(__dirname, './src'),
     },
   },
+  define: {
+    'process.platform': JSON.stringify(process.platform),
+  },
 });

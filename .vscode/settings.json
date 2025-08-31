@@ -1,0 +1,7 @@
+{
+  "rust-analyzer.linkedProjects": [
+    {
+      "project": "/media/fullyworld-web-tutorials/Projects/workflow-studio/apps/runner/Cargo.toml"
+    }
+  ]
+}

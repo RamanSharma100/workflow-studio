@@ -1,23 +1,38 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use thiserror::Error;
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum WorkflowType {
-    Click,
-    Input,
-    Wait,
-    Group,
-    Open,
+#[derive(Debug, Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct WOrkflowStep {
+    id: String,
+    domain: String,
+    action: String,
+    app: String,
+    config: Value,
+}
+#[derive(Debug, Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Workflow {
+    id: String,
+    name: String,
+    steps: Vec<Step>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct WorkflowStep {
-    pub id: String,
-    #[serde(rename = "type")]
-    pub step_type: WorkflowType,
-    pub selector: Option<String>,
-    pub src: Option<String>,
-    pub value: Option<String>,
-    pub time: Option<u64>,
-    pub children: Option<Vec<WorkflowStep>>,
+#[derive(Debug, Deserialize, Serialize)]
+struct RunReq {
+    workflow: Workflow,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct RunRes {
+    ok: bool,
+    logs: Vec<Value>,
+}
+
+#[derive(Error, Debug)]
+enum OrchestratorError {
+    #[error("service error: {0}")]
+    Service(String),
 }
