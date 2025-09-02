@@ -4,35 +4,41 @@ use thiserror::Error;
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct WOrkflowStep {
-    id: String,
-    domain: String,
-    action: String,
-    app: String,
-    config: Value,
+pub struct WorkflowStep {
+    pub id: String,
+    pub domain: String,
+    pub action: String,
+    pub app: String,
+    pub config: Value,
 }
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Workflow {
-    id: String,
-    name: String,
-    steps: Vec<Step>,
+    pub id: String,
+    pub name: String,
+    pub steps: Vec<WorkflowStep>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-struct RunReq {
-    workflow: Workflow,
-    session_id: Option<String>,
+pub struct RunReq {
+    pub workflow: Workflow,
+    pub session_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-struct RunRes {
-    ok: bool,
-    logs: Vec<Value>,
+pub struct RunRes {
+    pub ok: bool,
+    pub logs: Vec<Value>,
 }
 
 #[derive(Error, Debug)]
-enum OrchestratorError {
+pub enum OrchestratorError {
     #[error("service error: {0}")]
     Service(String),
+    #[error("invalid config: {0}")]
+    InvalidConfig(String),
+    #[error("unknown action: {0}")]
+    UnknownAction(String),
+    #[error("action error: {0}")]
+    Action(String),
 }

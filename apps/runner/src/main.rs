@@ -2,12 +2,12 @@ use clap::Parser;
 use eventsource_client::{ClientBuilder, SSE, Client};
 use futures_util::stream::StreamExt;
 use serde::{Deserialize, Serialize};
-// use std::error::Error; // Removed unused import
 use serde_json;
 use open;
 
 mod agent;
 mod types;
+mod services;
 mod config;
 mod utils;
 
@@ -142,11 +142,11 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
         match event {
             Ok(SSE::Event(ev)) => {
                 let data = ev.data;
-                match serde_json::from_str::<types::WorkflowStep>(&data) {
-                    Ok(step) => {
-                        agent::execute_workflow(step, agent_id, &args.api_url, &http_client);
-                    }
-                    Err(e) => eprintln!("❌ Invalid workflow JSON: {}", e),
+                if let Ok(reqRes) = serde_json::from_str::<types::RunReq>(&data) {
+                    agent::execute_workflow(axum::Json(reqRes));
+                }
+                else {
+                    eprintln!("❌ Invalid workflow JSON");
                 }
             }
             Ok(_) => {} // Ignore Comment, Retry, etc.
