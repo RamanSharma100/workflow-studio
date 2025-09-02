@@ -132,7 +132,7 @@ impl WebService {
         if browser == "chrome" && cfg!(target_os = "linux") {
             let chromedriver_path = "/tmp/chromedriver/chromedriver";
             if !Path::new(chromedriver_path).exists() {
-                let url = "https://chromedriver.storage.googleapis.com/124.0.6367.91/chromedriver-linux64.zip";
+                let url = "https://chromedriver.storage.googleapis.com/114.0.5735.90/chromedriver_linux64.zip";
                 let out_dir = "/tmp/chromedriver";
                 let zip_path = format!("{}/chromedriver.zip", out_dir);
                 create_dir_all(out_dir).await.map_err(|e| OrchestratorError::Service(e.to_string()))?;
