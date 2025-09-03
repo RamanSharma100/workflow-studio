@@ -143,7 +143,7 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
             Ok(SSE::Event(ev)) => {
                 let data = ev.data;
                 if let Ok(reqRes) = serde_json::from_str::<types::RunReq>(&data) {
-                    agent::execute_workflow(axum::Json(reqRes));
+                    agent::execute_workflow(axum::Json(reqRes)).await;
                 }
                 else {
                     eprintln!("❌ Invalid workflow JSON");

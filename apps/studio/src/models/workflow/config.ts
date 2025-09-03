@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { WorkflowBrowserApp } from './';
+
+export const WorkflowBrowserApp = z.enum([
+  'chrome',
+  'firefox',
+  'safari',
+  'edge',
+  'brave',
+]);
 
 export const WorkflowConfigs = {
   WebOpen: z.object({

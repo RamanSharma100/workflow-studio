@@ -8,7 +8,8 @@ import (
 )
 
 type TriggerRequest struct {
-	Workflow json.RawMessage `json:"workflow"`
+	Workflow  json.RawMessage `json:"workflow"`
+	SessionID json.RawMessage `json:"session_id"`
 }
 
 func TriggerHandler(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +35,15 @@ func TriggerHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ch <- string(req.Workflow)
+	payload := map[string]json.RawMessage{
+		"workflow":   req.Workflow,
+		"session_id": req.SessionID,
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		http.Error(w, "Failed to marshal payload", http.StatusInternalServerError)
+		return
+	}
+	ch <- string(data)
 	w.Write([]byte("Workflow sent"))
 }

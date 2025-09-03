@@ -2,13 +2,6 @@ import { z } from 'zod';
 import { WorkflowActions } from './actions';
 import { WorkflowConfigs } from './config';
 
-export const WorkflowBrowserApp = z.enum([
-  'chrome',
-  'firefox',
-  'safari',
-  'edge',
-  'brave',
-]);
 export const WorkflowOSType = z.enum(['windows', 'mac', 'linux']);
 
 export const WorkflowWebDomainSchema = z.object({

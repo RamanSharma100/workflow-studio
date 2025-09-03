@@ -6,6 +6,7 @@ import type { UseAPIReturn } from '@/hooks/useAPI';
 import type { ToastContextProps } from '@/context/contexts';
 
 import { TreeArrayHelpers } from '@/utils/tree.helpers';
+import { exampleWorkflow } from '@/data/workflow';
 export class WorkflowService {
   static addStep = async (
     step: WorkflowStep,
@@ -37,7 +38,8 @@ export class WorkflowService {
       return toast.error('Please add alteast one action to run worflow');
     }
     const res = await api.post(`/agent/trigger`, {
-      workflow: nodes,
+      session_id: 'test_Session',
+      workflow: exampleWorkflow,
     });
 
     const txt = res?.data?.text || res?.data?.message || res?.data || res;

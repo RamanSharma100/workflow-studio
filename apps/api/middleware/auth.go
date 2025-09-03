@@ -168,6 +168,7 @@ func ValidateUserToken(db *pgx.Conn, h http.Handler) http.Handler {
 					http.Error(w, "Unauthorized", http.StatusUnauthorized)
 					return
 				}
+				fmt.Println("Database error ", err)
 				http.Error(w, "Database error", http.StatusInternalServerError)
 				return
 			}
