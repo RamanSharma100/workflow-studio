@@ -2,8 +2,9 @@ import { useReducer, type ReactNode } from 'react';
 import type { FlowAction, FlowState } from '../types/flowstate';
 import { v4 as uuidv4 } from 'uuid';
 import { WorkflowContext } from './contexts';
+import { exampleWorkflow } from '@/data/workflow';
 
-const steps: FlowState['steps'] = [
+const steps: any = [
   {
     id: uuidv4(),
     type: 'root',
@@ -17,6 +18,10 @@ const steps: FlowState['steps'] = [
     title: '',
     children: [],
   },
+  ...exampleWorkflow.steps.map((step) => ({
+    ...step,
+    children: [],
+  })),
   {
     id: uuidv4(),
     type: 'end',

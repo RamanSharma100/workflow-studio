@@ -156,12 +156,12 @@ impl WebService {
         if browser == "chrome" && cfg!(target_os = "linux") {
             use tokio::process::Command as TokioCommand;
             let chromium_dir = "/tmp/chromium";
-            let chromium_path = format!("{}/chromium", chromium_dir);
+            let chromium_path = format!("{}/chrome-linux", chromium_dir);
             let chromedriver_path = format!("{}/chromedriver", chromium_dir);
             // Download Chromium if not present
             if !Path::new(&chromium_path).exists() {
                 let chromium_url = "https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/1180014/chrome-linux.zip";
-                let zip_path = format!("{}/chromium.zip", chromium_dir);
+                let zip_path = format!("{}/chrome-linux.zip", chromium_dir);
                 create_dir_all(chromium_dir).await.map_err(|e| OrchestratorError::Service(e.to_string()))?;
                 let mut resp = reqwest::get(chromium_url).await.map_err(|e| OrchestratorError::Service(e.to_string()))?;
                 let mut out = File::create(&zip_path).await.map_err(|e| OrchestratorError::Service(e.to_string()))?;
@@ -262,7 +262,9 @@ impl WebService {
             if clear {
                 element.clear().await.map_err(|e| OrchestratorError::Action(e.to_string()))?;
             }
-            element.send_keys(&text).await.map_err(|e| OrchestratorError::Action(e.to_string()))?;
+                element.scroll_into_view().await.ok();
+                element.click().await.map_err(|e| OrchestratorError::Action(e.to_string()))?;
+                element.send_keys(&text).await.map_err(|e| OrchestratorError::Action(e.to_string()))?;
             Ok::<Value, OrchestratorError>(json!({"ok": true}))
         }.await;
         match result {
@@ -368,6 +370,32 @@ impl WebService {
                 let text = step.config.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let clear = step.config.get("clear").and_then(|v| v.as_bool()).unwrap_or(true);
                 self.type_with_retry(session_key, browser, headless, selector, text, clear).await
+            },
+            "waitForSelector" => {
+                let selector = step.config.get("selector").and_then(|v| v.as_str())
+                    .ok_or(OrchestratorError::Action("Missing selector".into()))?.to_string();
+                let timeout = step.config.get("timeoutMs").and_then(|v| v.as_u64()).unwrap_or(5000);
+                let mut driver = self.get_or_create_driver(session_key, browser, headless).await?;
+                let result = async {
+                    driver.query(By::Css(&selector)).first().await.map_err(|e| OrchestratorError::Action(e.to_string()))?;
+                    Ok::<Value, OrchestratorError>(json!({"ok": true}))
+                }.await;
+                match result {
+                    Ok(val) => Ok(val),
+                    Err(e) => {
+                        let msg = e.to_string();
+                        if msg.contains("no such window") || msg.contains("target window already closed") {
+                            let mut guard = SESSIONS.lock().await;
+                            guard.remove(session_key);
+                            drop(guard);
+                            driver = self.get_or_create_driver(session_key, browser, headless).await?;
+                            driver.query(By::Css(&selector)).first().await.map_err(|e| OrchestratorError::Action(e.to_string()))?;
+                            Ok(json!({"ok": true}))
+                        } else {
+                            Err(OrchestratorError::Action(msg))
+                        }
+                    }
+                }
             },
             "screenshot" => {
                 self.screenshot_with_retry(session_key, browser, headless).await

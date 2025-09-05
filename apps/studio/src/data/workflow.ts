@@ -22,12 +22,28 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       config: { url: 'https://google.com' },
     },
     {
+      id: 's2b',
+      title: 'Wait for Google Logo',
+      domain: 'web',
+      action: 'waitForSelector',
+      app: 'web',
+      config: { selector: 'svg[aria-label="Google"]', timeoutMs: 15000 },
+    },
+    {
       id: 's3',
       title: 'Wait Search Box',
       domain: 'web',
       action: 'waitForSelector',
       app: 'web',
-      config: { selector: "input[name='q']", timeoutMs: 15000 },
+      config: { selector: "textarea[title='Search']", timeoutMs: 15000 },
+    },
+    {
+      id: 's3b',
+      title: 'Wait Search Button',
+      domain: 'web',
+      action: 'waitForSelector',
+      app: 'web',
+      config: { selector: "input[name='btnK']", timeoutMs: 15000 },
     },
     {
       id: 's4',
@@ -38,21 +54,13 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       config: { app: 'code', args: [] },
     },
     {
-      id: 's5',
-      title: 'Focus VSCode',
-      domain: 'os',
-      action: 'focus',
-      app: 'os',
-      config: { title: 'Visual Studio Code' },
-    },
-    {
       id: 's6',
       title: 'Back to Web - Type',
       domain: 'web',
       action: 'type',
       app: 'web',
       config: {
-        selector: "input[name='q']",
+        selector: "textarea[name='q']",
         text: 'rust rpa engine',
         clear: true,
       },
@@ -63,7 +71,7 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'click',
       app: 'web',
-      config: { selector: "input[name='btnK']" },
+      config: { selector: "input[name='btnK']" }, // If your automation supports :visible, use "input[name='btnK']:visible"
     },
     {
       id: 's8',

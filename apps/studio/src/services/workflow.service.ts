@@ -34,9 +34,9 @@ export class WorkflowService {
     nodes: WorkflowStep[],
     toast: ToastContextProps
   ) => {
-    if (nodes[0].children?.length === 0) {
-      return toast.error('Please add alteast one action to run worflow');
-    }
+    // if (nodes[0].children?.length === 0) {
+    //   return toast.error('Please add alteast one action to run worflow');
+    // }
     const res = await api.post(`/agent/trigger`, {
       session_id: 'test_Session',
       workflow: exampleWorkflow,
