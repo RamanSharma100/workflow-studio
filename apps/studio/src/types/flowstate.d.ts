@@ -1,9 +1,9 @@
-import { WorkflowStep } from './workflow';
+import type { Workflow, WorkflowStep } from '@/models/workflow';
 
 export type FlowState = {
-  steps: WorkflowStep[];
+  workflow: Workflow;
   selectedStepId: string | null;
-  edges: FlowEdge[];
+  // edges: FlowEdge[];
 };
 
 export type FlowEdge = {
@@ -18,5 +18,5 @@ export type FlowAction =
       payload: WorkflowStep[];
     }
   | { type: 'SET_SELECTED_STEP'; payload: string | null }
-  | { type: 'ADD_EDGE'; payload: FlowEdge }
+  // | { type: 'ADD_EDGE'; payload: FlowEdge }
   | { type: 'REMOVE_EDGE'; payload: string };

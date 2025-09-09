@@ -1,6 +1,6 @@
 import type { Dispatch } from 'react';
 
-import type { WorkflowStep } from '@/types/workflow';
+import type { WorkflowStep } from '@/models/workflow';
 import type { FlowAction } from '@/types/flowstate';
 import type { UseAPIReturn } from '@/hooks/useAPI';
 import type { ToastContextProps } from '@/context/contexts';

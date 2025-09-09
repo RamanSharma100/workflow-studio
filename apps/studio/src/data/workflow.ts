@@ -11,7 +11,15 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'open',
       app: 'web',
-      config: { browser: 'chrome', headless: true },
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
+      config: {},
     },
     {
       id: 's2',
@@ -19,6 +27,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'navigate',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: { url: 'https://google.com' },
     },
     {
@@ -27,6 +43,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'waitForSelector',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: { selector: 'svg[aria-label="Google"]', timeoutMs: 15000 },
     },
     {
@@ -35,6 +59,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'waitForSelector',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: { selector: "textarea[title='Search']", timeoutMs: 15000 },
     },
     {
@@ -43,6 +75,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'waitForSelector',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: { selector: "input[name='btnK']", timeoutMs: 15000 },
     },
     {
@@ -51,6 +91,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'os',
       action: 'open',
       app: 'os',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: { app: 'code', args: [] },
     },
     {
@@ -59,6 +107,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'type',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: {
         selector: "textarea[name='q']",
         text: 'rust rpa engine',
@@ -71,7 +127,15 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'click',
       app: 'web',
-      config: { selector: "input[name='btnK']" }, // If your automation supports :visible, use "input[name='btnK']:visible"
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
+      config: { selector: "input[name='btnK']" },
     },
     {
       id: 's8',
@@ -79,6 +143,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'screenshot',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: { fullPage: false, saveAs: 'search_result' },
     },
     {
@@ -87,6 +159,14 @@ export const exampleWorkflow: Workflow = WorkflowSchema.parse({
       domain: 'web',
       action: 'close',
       app: 'web',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      browser: {
+        name: 'chrome',
+        headless: true,
+      },
       config: {},
     },
   ],

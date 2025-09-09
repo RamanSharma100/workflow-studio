@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
-import type { WorkflowStep } from '@/types/workflow';
+import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 
 import { NodeTree } from './canvas/NodeTree';
 import useWorkflow from '@/hooks/useWorkflow';
@@ -9,27 +9,31 @@ import { WorkflowService } from '@/services/workflow.service';
 
 const WorkflowStudio = () => {
   const {
-    state: { steps: nodes, selectedStepId },
+    state: {
+      workflow: { steps: nodes },
+      selectedStepId,
+    },
     dispatch,
   } = useWorkflow();
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
   const handleAddChild = async (parentId: string) => {
-    const newStep: WorkflowStep = {
+    const newStep: WorkflowStep = WorkflowStepSchema.parse({
       id: uuidv4(),
-      type: 'empty',
+      action: 'none',
+      domain: 'terminal',
+      config: {},
+      onFail: 'stop',
       app: 'none',
-      props: {
-        position: {
-          x: 0,
-          y: 0,
-        },
+      position: {
+        x: 0,
+        y: 0,
       },
       title: 'New Step',
       children: [],
       parentId: parentId,
-    };
+    });
 
     await WorkflowService.addStep(newStep, nodes, dispatch);
   };

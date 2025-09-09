@@ -1,6 +1,6 @@
 import { FaPlusSquare } from 'react-icons/fa';
 import { Button, Edge } from '../../../../shared';
-import type { WorkflowStep } from '../../../../types/workflow';
+import type { WorkflowStep } from '../../../../models/workflow';
 import { FaTrash } from 'react-icons/fa6';
 import Node from './Node';
 
@@ -18,7 +18,7 @@ export const NodeTree = ({
       {/* Node box */}
       <div className="flex items-center gap-2 py-2 relative">
         <Node {...node} />
-        {node.type !== 'end' && (
+        {node.domain !== 'terminal' && node.title !== 'End' && (
           <Button
             variant="outline"
             className="!p-2"
@@ -26,7 +26,7 @@ export const NodeTree = ({
             <FaPlusSquare />
           </Button>
         )}
-        {!['end', 'root'].includes(node.type) && (
+        {!['end', 'start'].includes(node.title?.toLowerCase()) && (
           <Button
             variant="primary"
             className="!p-2 bg-red-500"

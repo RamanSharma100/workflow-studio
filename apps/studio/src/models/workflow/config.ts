@@ -9,8 +9,8 @@ export const WorkflowBrowserApp = z.enum([
 ]);
 
 export const WorkflowConfigs = {
-  WebOpen: z.object({
-    browser: WorkflowBrowserApp,
+  Browser: z.object({
+    name: WorkflowBrowserApp,
     headless: z.boolean().default(true),
   }),
   WebNavigate: z.object({ url: z.string().url() }),

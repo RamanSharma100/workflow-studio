@@ -8,7 +8,11 @@ import {
   FaTrashAlt as TrashIcon,
   FaCopy as DuplicateIcon,
 } from 'react-icons/fa';
-import type { WorkflowStep } from '@/types/workflow';
+import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
+import { v4 as uuidv4 } from 'uuid';
+import { WorkflowActions } from '@/models/workflow/actions';
+import { WorkflowConfigs } from '@/models/workflow/config';
+import WebDomainProperties from './properties/WebProperties';
 
 type PropertySectionProps = {
   title: string;
@@ -42,11 +46,17 @@ const PropertySection = ({
 
 const PropertiesBar = () => {
   const {
-    state: { selectedStepId, steps: nodes },
+    state: {
+      selectedStepId,
+      workflow: { steps: nodes },
+    },
     dispatch,
   } = useWorkflow();
 
-  const selectedNode = TreeArrayHelpers.findNode(nodes, selectedStepId!);
+  const selectedNode = TreeArrayHelpers.findNode<WorkflowStep>(
+    nodes,
+    selectedStepId!
+  );
 
   const handleClick = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -55,30 +65,39 @@ const PropertiesBar = () => {
   const updateNodeProperty = (property: string, value: any) => {
     if (!selectedNode) return;
 
-    const updatedNodes = TreeArrayHelpers.updateNode<WorkflowStep>(
-      nodes,
-      selectedNode.id,
-      {
-        ...selectedNode,
-        [property]: value,
+    console.log('Updating property:', property, 'to value:', value);
+
+    let updatedProperty = property;
+    let updatedValue = value;
+
+    if (property.includes('.')) {
+      const keys = property.split('.');
+      updatedProperty = keys[0];
+      const originalValue =
+        selectedNode[updatedProperty as keyof typeof selectedNode];
+      updatedValue =
+        typeof originalValue === 'object' && originalValue !== null
+          ? { ...originalValue }
+          : {};
+      let current = updatedValue;
+
+      for (let i = 1; i < keys.length - 1; i++) {
+        if (!(keys[i] in current)) {
+          current[keys[i]] = {};
+        }
+        current = current[keys[i]];
       }
-    );
+      current[keys[keys.length - 1]] = value;
 
-    dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });
-  };
-
-  const updateNodeProps = (property: string, value: any) => {
-    if (!selectedNode) return;
+      console.log('Nested property update:', updatedProperty, updatedValue);
+    }
 
     const updatedNodes = TreeArrayHelpers.updateNode<WorkflowStep>(
       nodes,
       selectedNode.id,
       {
         ...selectedNode,
-        props: {
-          ...selectedNode.props,
-          [property]: value,
-        },
+        [updatedProperty]: updatedValue,
       }
     );
 
@@ -86,12 +105,7 @@ const PropertiesBar = () => {
   };
 
   const deleteNode = () => {
-    if (
-      !selectedNode ||
-      selectedNode.type === 'root' ||
-      selectedNode.type === 'end'
-    )
-      return;
+    if (!selectedNode || selectedNode.domain === 'terminal') return;
 
     const updatedNodes = TreeArrayHelpers.deleteNode(nodes, selectedNode.id);
     dispatch({ type: 'REMOVE_STEP', payload: updatedNodes });
@@ -101,20 +115,17 @@ const PropertiesBar = () => {
   const duplicateNode = () => {
     if (!selectedNode) return;
 
-    const newNode = {
+    const newNode: WorkflowStep = WorkflowStepSchema.parse({
       ...selectedNode,
-      id: crypto.randomUUID(),
-      title: `${selectedNode.title || selectedNode.type} (Copy)`,
-      props: {
-        ...selectedNode.props,
-        position: {
-          x: selectedNode.props.position.x + 50,
-          y: selectedNode.props.position.y + 50,
-        },
+      id: uuidv4(),
+      title: `${selectedNode.title || selectedNode.domain} (Copy)`,
+      position: {
+        x: (selectedNode.position?.x || 0) + 50,
+        y: (selectedNode.position?.y || 0) + 50,
       },
-    };
+    });
 
-    const updatedNodes = [...nodes, newNode];
+    const updatedNodes: WorkflowStep[] = [...nodes, newNode];
     dispatch({ type: 'ADD_STEP', payload: updatedNodes });
     dispatch({ type: 'SET_SELECTED_STEP', payload: newNode.id });
   };
@@ -164,7 +175,7 @@ const PropertiesBar = () => {
             Properties
           </h2>
           <div className="flex items-center gap-1">
-            {selectedNode.type !== 'root' && selectedNode.type !== 'end' && (
+            {selectedNode.domain !== 'terminal' && (
               <>
                 <button
                   onClick={duplicateNode}
@@ -185,8 +196,7 @@ const PropertiesBar = () => {
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-[var(--color-primary)]"></div>
           <span className="text-sm font-medium text-[var(--color-text)] capitalize">
-            {selectedNode.type}{' '}
-            {selectedNode.app !== 'none' && `(${selectedNode.app})`}
+            {selectedNode.domain}{' '}
           </span>
         </div>
       </div>
@@ -204,128 +214,66 @@ const PropertiesBar = () => {
 
           <div className="space-y-2">
             <label className="text-sm font-medium text-[var(--color-text)]">
-              Type
+              Action
             </label>
             <select
-              value={selectedNode.type}
+              value={selectedNode.action}
               onChange={(e) => updateNodeProperty('type', e.target.value)}
               className="w-full px-3 py-2 border rounded-md bg-transparent text-[var(--color-text)] border-[var(--color-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
-              <option value="click">Click</option>
-              <option value="fill">Fill</option>
-              <option value="wait">Wait</option>
-              <option value="open">Open</option>
-              <option value="group">Group</option>
-              <option value="end">End</option>
+              {WorkflowActions[
+                selectedNode.domain as keyof typeof WorkflowActions
+              ]?.options?.map((action, index) => (
+                <option key={action + '' + index} value={action}>
+                  {action.charAt(0).toUpperCase() + action.slice(1)}
+                </option>
+              ))}
             </select>
           </div>
 
           <div className="space-y-2">
             <label className="text-sm font-medium text-[var(--color-text)]">
-              Application
+              Domain
             </label>
             <select
-              value={selectedNode.app}
-              onChange={(e) => updateNodeProperty('app', e.target.value)}
+              value={selectedNode.domain}
+              onChange={(e) => updateNodeProperty('domain', e.target.value)}
               className="w-full px-3 py-2 border rounded-md bg-transparent text-[var(--color-text)] border-[var(--color-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
-              <option value="none">None</option>
-              <option value="browser">Browser</option>
-              <option value="input">Input</option>
-              <option value="element">Element</option>
+              {['web', 'os', 'none'].map((domain) => (
+                <option key={domain} value={domain}>
+                  {domain.charAt(0).toUpperCase() + domain.slice(1)}
+                </option>
+              ))}
             </select>
           </div>
 
-          {selectedNode.app === 'browser' && (
+          {selectedNode.domain === 'web' && (
             <div className="space-y-2">
               <label className="text-sm font-medium text-[var(--color-text)]">
                 Browser
               </label>
               <select
-                value={selectedNode.type}
-                onChange={(e) => updateNodeProperty('browser', e.target.value)}
+                value={selectedNode.browser.name || 'chrome'}
+                onChange={(e) =>
+                  updateNodeProperty('browser.name', e.target.value)
+                }
                 className="w-full px-3 py-2 border rounded-md bg-transparent text-[var(--color-text)] border-[var(--color-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
-                <option value="chrome">Chrome</option>
-                <option value="firefox">Firefox</option>
-                <option value="safari">Safari</option>
+                {WorkflowConfigs.Browser.shape.name.options.map((browser) => (
+                  <option key={browser} value={browser}>
+                    {browser.charAt(0).toUpperCase() + browser.slice(1)}
+                  </option>
+                ))}
               </select>
             </div>
           )}
         </PropertySection>
 
-        {/* Element Properties */}
-        {(selectedNode.type === 'click' || selectedNode.type === 'fill') && (
-          <PropertySection title="Element Properties">
-            <Input
-              label="CSS Selector"
-              value={selectedNode.selector || ''}
-              onChange={(e) => updateNodeProperty('selector', e.target.value)}
-              placeholder="Enter CSS selector..."
-            />
-
-            {selectedNode.type === 'fill' && (
-              <Input
-                label="Value"
-                value={selectedNode.value || ''}
-                onChange={(e) => updateNodeProperty('value', e.target.value)}
-                placeholder="Enter value to fill..."
-              />
+        {selectedNode.domain !== 'terminal' && (
+          <PropertySection title="Configurations">
+            {selectedNode.domain === 'web' && (
+              <WebDomainProperties step={selectedNode} />
             )}
           </PropertySection>
         )}
-
-        {/* Timing Properties */}
-        {selectedNode.type === 'wait' && (
-          <PropertySection title="Timing Properties">
-            <Input
-              label="Wait Time (ms)"
-              type="number"
-              value={selectedNode.time || 1000}
-              onChange={(e) =>
-                updateNodeProperty('time', parseInt(e.target.value) || 1000)
-              }
-              placeholder="1000"
-            />
-          </PropertySection>
-        )}
-
-        {/* URL Properties */}
-        {selectedNode.type === 'open' && (
-          <PropertySection title="URL Properties">
-            <Input
-              label="URL"
-              value={selectedNode.value || ''}
-              onChange={(e) => updateNodeProperty('value', e.target.value)}
-              placeholder="https://example.com"
-            />
-          </PropertySection>
-        )}
-
-        {/* Position Properties */}
-        <PropertySection title="Position" defaultOpen={false}>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="X"
-              type="number"
-              value={selectedNode.props.position.x}
-              onChange={(e) =>
-                updateNodeProps('position', {
-                  ...selectedNode.props.position,
-                  x: parseInt(e.target.value) || 0,
-                })
-              }
-            />
-            <Input
-              label="Y"
-              type="number"
-              value={selectedNode.props.position.y}
-              onChange={(e) =>
-                updateNodeProps('position', {
-                  ...selectedNode.props.position,
-                  y: parseInt(e.target.value) || 0,
-                })
-              }
-            />
-          </div>
-        </PropertySection>
 
         {/* Advanced Properties */}
         <PropertySection title="Advanced" defaultOpen={false}>

@@ -10,8 +10,8 @@ export const WorkflowWebDomainSchema = z.object({
   domain: z.literal('web'),
   action: WorkflowActions.web,
   app: z.literal('web'),
+  browser: WorkflowConfigs.Browser,
   config: z.union([
-    WorkflowConfigs.WebOpen,
     WorkflowConfigs.WebNavigate,
     WorkflowConfigs.WebWaitForSelector,
     WorkflowConfigs.WebClick,
@@ -25,6 +25,8 @@ export const WorkflowWebDomainSchema = z.object({
   onFail: z.enum(['stop', 'continue']).default('stop'),
   saveAs: z.string().optional(),
 });
+
+export type WorkflowWebDomain = z.infer<typeof WorkflowWebDomainSchema>;
 
 export const WorkflowOSDomainSchema = z.object({
   id: z.string().min(1),
@@ -64,10 +66,56 @@ export const WorkflowUtilityDomainSchema = z.object({
   saveAs: z.string().optional(),
 });
 
+export const terminalNodesDomainSchema = z.object({
+  id: z.string().min(1),
+  title: z.enum(['Start', 'End']).default('Start'),
+  domain: z.literal('terminal'),
+  action: z.enum(['none', 'end', 'delay']).default('none'),
+  app: z.literal('none'),
+  config: z.object({}),
+  position: z.object({ x: z.number(), y: z.number() }).optional(),
+  parentId: z.string().optional(),
+  onFail: z.enum(['stop', 'continue']).default('stop'),
+  saveAs: z.string().optional(),
+});
+
 export const WorkflowStepSchema = z.discriminatedUnion('domain', [
-  WorkflowWebDomainSchema,
-  WorkflowOSDomainSchema,
-  WorkflowUtilityDomainSchema,
+  WorkflowWebDomainSchema.extend({
+    children: z
+      .array(
+        z.lazy((): typeof WorkflowWebDomainSchema => WorkflowWebDomainSchema)
+      )
+      .default([])
+      .optional(),
+  }),
+  WorkflowOSDomainSchema.extend({
+    children: z
+      .array(
+        z.lazy((): typeof WorkflowOSDomainSchema => WorkflowOSDomainSchema)
+      )
+      .default([])
+      .optional(),
+  }),
+  WorkflowUtilityDomainSchema.extend({
+    children: z
+      .array(
+        z.lazy(
+          (): typeof WorkflowUtilityDomainSchema => WorkflowUtilityDomainSchema
+        )
+      )
+      .default([])
+      .optional(),
+  }),
+  terminalNodesDomainSchema.extend({
+    children: z
+      .array(
+        z.lazy(
+          (): typeof terminalNodesDomainSchema => terminalNodesDomainSchema
+        )
+      )
+      .default([])
+      .optional(),
+  }),
 ]);
 
 export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;

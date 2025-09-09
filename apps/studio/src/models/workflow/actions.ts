@@ -30,3 +30,9 @@ export const WorkflowActions = {
   os: WorkflowOsAction,
   utility: WorkflowUtilityAction,
 };
+
+export const WorkflowActionsEnumValues = {
+  web: WorkflowWebAction.options,
+  os: WorkflowOsAction.options,
+  utility: WorkflowUtilityAction.options,
+};

@@ -2,24 +2,27 @@ import clsx from 'clsx';
 import { useRef } from 'react';
 import { v4 as _uidv4 } from 'uuid';
 
-import type { WorkflowStep } from '../../../../types/workflow';
+import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 
-import useToast from '../../../../hooks/useToast';
-import useWorkflow from '../../../../hooks/useWorkflow';
-import { DragandDropService } from '../../../../services/dnd.service';
-import { WorkflowService } from '../../../../services/workflow.service';
+import useToast from '@/hooks/useToast';
+import useWorkflow from '@/hooks/useWorkflow';
+import { DragandDropService } from '@/services/dnd.service';
+import { WorkflowService } from '@/services/workflow.service';
 
 type NodeProps = WorkflowStep;
 
-const Node = ({ title, type, id }: NodeProps) => {
+const Node = ({ title, domain, id }: NodeProps) => {
   const nodeRef = useRef<HTMLDivElement>(null);
   const nodeDndService = new DragandDropService(nodeRef);
   const toast = useToast();
   const {
-    state: { steps: nodes, selectedStepId },
+    state: {
+      workflow: { steps: nodes },
+      selectedStepId,
+    },
     dispatch,
   } = useWorkflow();
-  const nodeType = type || 'empty';
+  const nodeType = domain || 'terminal';
 
   const handleDrop = async (
     event: React.DragEvent<HTMLDivElement>,
@@ -28,7 +31,7 @@ const Node = ({ title, type, id }: NodeProps) => {
     if (!data) {
       return;
     }
-    if (nodeType === 'end') {
+    if (nodeType === 'terminal' || title === 'End') {
       return toast.error('Cannot add step to an end node');
     }
     const [type, app] = data.split('_');
@@ -37,33 +40,30 @@ const Node = ({ title, type, id }: NodeProps) => {
       return;
     }
 
-    const step: WorkflowStep = {
+    const step: WorkflowStep = WorkflowStepSchema.parse({
       id: _uidv4(),
-      type: type as WorkflowStep['type'],
+      action: 'none',
+      domain: 'web',
+      config: {},
+      onFail: 'stop',
       app: app as WorkflowStep['app'],
-      ...(app === 'browser'
-        ? {
-            src: 'chrome',
-          }
-        : {}),
-      props: {
-        position: {
-          x: event.clientX,
-          y: event.clientY,
-        },
+      position: {
+        x: event.clientX,
+        y: event.clientY,
       },
       title: `${type} - ${app}`,
       children: [],
       parentId: id || undefined,
-    };
+    });
 
     await WorkflowService.addStep(step, nodes, dispatch);
   };
 
   const toggleSelect = (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (type == 'root' || type == 'end')
-      return toast.error(`Cannot select ${type} node`);
+    if (nodeType === 'terminal') {
+      return toast.error(`Cannot select ${nodeType} node`);
+    }
     if (selectedStepId === id) {
       dispatch({
         type: 'SET_SELECTED_STEP',
@@ -89,7 +89,7 @@ const Node = ({ title, type, id }: NodeProps) => {
         'border-blue-500': selectedStepId === id,
       })}>
       <p className="font-bold capialize">{title}</p>
-      <p className="text-xs text-gray-500">{type}</p>
+      <p className="text-xs text-gray-500">{domain}</p>
     </div>
   );
 };

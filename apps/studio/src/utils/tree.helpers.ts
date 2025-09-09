@@ -134,6 +134,7 @@ export class TreeArrayHelpers {
     id: S,
     updatedNode: T
   ): T[] => {
+    console.log('Updating node with id:', id, 'to:', updatedNode);
     return nodes.map((node: T) => {
       if (node.id === id) {
         return updatedNode;
