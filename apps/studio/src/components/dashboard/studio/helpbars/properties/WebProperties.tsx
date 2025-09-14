@@ -4,7 +4,6 @@ import {
   //   WorkflowWebDomainSchema,
 } from '@/models/workflow';
 import PropertyItem from './PropertyItem';
-import { Input } from '@/shared';
 
 type WebDomainPropertiesProps = {
   step: WorkflowStep;
@@ -22,7 +21,7 @@ const WebDomainProperties = (props: WebDomainPropertiesProps) => {
           <PropertyItem
             label="Full Page"
             type="checkbox"
-            value={config['fullPage'] as boolean}
+            value={(config as { fullPage: boolean }).fullPage}
             onChange={(value) => console.log('value changed', value)}
           />
         </>
