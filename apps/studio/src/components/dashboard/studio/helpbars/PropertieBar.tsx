@@ -13,6 +13,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { WorkflowActions } from '@/models/workflow/actions';
 import { WorkflowConfigs } from '@/models/workflow/config';
 import WebDomainProperties from './properties/WebProperties';
+import { Button } from '@/shared';
 
 type PropertySectionProps = {
   title: string;
@@ -177,18 +178,20 @@ const PropertiesBar = () => {
           <div className="flex items-center gap-1">
             {selectedNode.domain !== 'terminal' && (
               <>
-                <button
+                <Button
                   onClick={duplicateNode}
-                  className="p-1.5 rounded hover:bg-[var(--color-border)] transition-colors"
+                  variant="icon"
+                  className="p-1.5 rounded !hover:bg-[var(--color-border)] transition-colors"
                   title="Duplicate">
-                  <DuplicateIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
-                </button>
-                <button
+                  <DuplicateIcon className="w-4 h-4 !text-[var(--color-text-muted)]" />
+                </Button>
+                <Button
                   onClick={deleteNode}
-                  className="p-1.5 rounded hover:bg-[var(--color-border)] transition-colors"
+                  variant="icon"
+                  className="p-1.5 rounded !hover:bg-[var(--color-border)] transition-colors"
                   title="Delete">
                   <TrashIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -267,13 +270,14 @@ const PropertiesBar = () => {
           )}
         </PropertySection>
 
-        {selectedNode.domain !== 'terminal' && (
-          <PropertySection title="Configurations">
-            {selectedNode.domain === 'web' && (
-              <WebDomainProperties step={selectedNode} />
-            )}
-          </PropertySection>
-        )}
+        {selectedNode.domain !== 'terminal' &&
+          !['close', 'open'].includes(selectedNode.action) && (
+            <PropertySection title="Configurations">
+              {selectedNode.domain === 'web' && (
+                <WebDomainProperties step={selectedNode} />
+              )}
+            </PropertySection>
+          )}
 
         {/* Advanced Properties */}
         <PropertySection title="Advanced" defaultOpen={false}>

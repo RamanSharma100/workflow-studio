@@ -8,8 +8,6 @@ const WorkflowWebAction = z.enum([
   'type',
   'evaluate',
   'click',
-  'type',
-  'evaluate',
   'screenshot',
   'close',
 ]);
