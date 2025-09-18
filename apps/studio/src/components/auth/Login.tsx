@@ -40,7 +40,9 @@ const Login = () => {
     }
     dispatch({ type: 'SET_ERROR', payload: null });
     success('Login successful!');
-    navigate(redirect);
+
+    const safeRedirect = redirect?.startsWith('/') ? redirect : '/dashboard';
+    navigate(safeRedirect);
   };
 
   return (

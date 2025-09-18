@@ -212,7 +212,6 @@ func ValidateAgentToken(db *pgx.Conn, h http.Handler) http.Handler {
 		token = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 
 		fmt.Println("Agent ID from request:", agentID)
-		fmt.Println("Token from request:", token)
 
 		if agentID == "" || token == "" {
 			fmt.Println("Missing agent_id or token")
