@@ -10,12 +10,17 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     | 'outline'
     | 'icon'
     | 'iconActive'
-    | 'iconSecondary';
+    | 'iconSecondary'
+    | 'danger'
+    | 'success'
+    | 'warning'
+    | 'link';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   disabled?: boolean;
   className?: string;
   onClick?: () => void;
+  href?: string;
 };
 
 const base =
@@ -33,6 +38,13 @@ const variants = {
     'rounded-full bg-[var(--color-primary)] text-white focus:ring-[var(--color-primary)]',
   iconSecondary:
     'rounded-full bg-transparent hover:bg-[var(--color-secondary)] text-[var(--color-secondary)] focus:ring-[var(--color-secondary)]',
+  success:
+    'rounded-full bg-[var(--color-success)] text-white hover:opacity-90 focus:ring-[var(--color-success)]',
+  danger:
+    'rounded-full bg-[var(--color-error)] text-white hover:opacity-90 focus:ring-[var(--color-error)]',
+  warning:
+    'rounded-full bg-[var(--color-warning)] text-white hover:opacity-90 focus:ring-[var(--color-warning)]',
+  link: 'bg-transparent text-primary hover:opacity-90 focus:ring-[var(--color-primary)]',
 };
 
 const sizes = {
@@ -51,6 +63,29 @@ const Button = ({
   onClick,
   ...props
 }: ButtonProps) => {
+  if (props.href) {
+    const linkProps = props as React.AnchorHTMLAttributes<HTMLAnchorElement>;
+    return (
+      <a
+        {...linkProps}
+        className={clsx(
+          base,
+          variants[variant],
+          sizes[size],
+          className,
+          {
+            'd-flex items-center justify-center': !loading,
+          },
+          {
+            'opacity-50 cursor-not-allowed!': disabled || loading,
+          }
+        )}
+        onClick={onClick}>
+        {loading && <FaSpinner className="animate-spin mr-2" />}
+        {children}
+      </a>
+    );
+  }
   return (
     <button
       {...props}
@@ -60,7 +95,7 @@ const Button = ({
         sizes[size],
         className,
         {
-          'opacity-50 cursor-not-allowed': disabled || loading,
+          'opacity-50 cursor-not-allowed!': disabled || loading,
         },
         {
           'd-flex items-center justify-center': !loading,

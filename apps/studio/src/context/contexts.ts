@@ -37,6 +37,8 @@ export type AuthContextType = {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  forgotPassword: (email: string) => Promise<void>;
+  resetPassword: (newPassword: string) => Promise<void>;
   isLoading: boolean;
   error: string | null;
   isAuthenticated: boolean;
@@ -58,6 +60,8 @@ export const AuthContext = createContext<AuthContextType>({
   signIn: async () => {},
   signOut: async () => {},
   signUp: async () => {},
+  forgotPassword: async () => {},
+  resetPassword: async () => {},
   isLoading: false,
   error: null,
   isAuthenticated: false,

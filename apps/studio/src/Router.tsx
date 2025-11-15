@@ -6,10 +6,12 @@ import { DashboardLayout } from './components';
 
 const Home = lazy(() => import('./pages/Home'));
 const Login = lazy(() => import('./pages/Login'));
-const Signup = lazy(() => import('./pages/Signup'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Studio = lazy(() => import('./pages/Studio'));
 const OAuth = lazy(() => import('./pages/OAuth'));
+const Signup = lazy(() => import('./pages/Signup'));
+const Studio = lazy(() => import('./pages/Studio'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 
 const ProtectedRoute = ({
   children,
@@ -44,6 +46,16 @@ const AppRouter = () => {
         />
         <Route key="login-route" path="/login" element={<Login />} />
         <Route key="signup-route" path="/signup" element={<Signup />} />
+        <Route
+          key="forgot-password-route"
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
+        <Route
+          key="reset-password-route"
+          path="/reset-password"
+          element={<ResetPassword />}
+        />
         <Route
           key="dashboard-route"
           path="/dashboard"

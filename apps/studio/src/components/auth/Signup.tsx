@@ -2,14 +2,28 @@ import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import useAuth from '../../hooks/useAuth';
+import useAuth from '@/hooks/useAuth';
 import useToast from '../../hooks/useToast';
+import { Button, Input } from '@/shared';
+import { PASSWORD_REGEX } from '@/lib/constants';
 
 const signupSchema = z
   .object({
     email: z.string().email('Invalid email address'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
-    confirmPassword: z.string(),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(
+        PASSWORD_REGEX,
+        'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character'
+      ),
+    confirmPassword: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(
+        PASSWORD_REGEX,
+        'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character'
+      ),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
@@ -22,7 +36,7 @@ const Signup = () => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<SignupForm>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
@@ -57,58 +71,33 @@ const Signup = () => {
       <h1 className="text-2xl font-bold mb-6">Create an Account</h1>
       <form
         className="bg-white p-8 rounded shadow-md w-full max-w-sm flex flex-col gap-4"
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate>
-        <label className="flex flex-col">
-          <span className="mb-1 text-sm font-medium">Email</span>
-          <input
-            type="email"
-            {...register('email')}
-            className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-            required
-            placeholder="you@example.com"
-          />
-          {errors.email && (
-            <span className="text-red-500 text-xs mt-1">
-              {errors.email.message}
-            </span>
-          )}
-        </label>
-        <label className="flex flex-col">
-          <span className="mb-1 text-sm font-medium">Password</span>
-          <input
-            type="password"
-            {...register('password')}
-            className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-            required
-            placeholder="••••••••"
-          />
-          {errors.password && (
-            <span className="text-red-500 text-xs mt-1">
-              {errors.password.message}
-            </span>
-          )}
-        </label>
-        <label className="flex flex-col">
-          <span className="mb-1 text-sm font-medium">Confirm Password</span>
-          <input
-            type="password"
-            {...register('confirmPassword')}
-            className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-            required
-            placeholder="••••••••"
-          />
-          {errors.confirmPassword && (
-            <span className="text-red-500 text-xs mt-1">
-              {errors.confirmPassword.message}
-            </span>
-          )}
-        </label>
-        <button
+        onSubmit={handleSubmit(onSubmit)}>
+        <Input
+          label="Email"
+          type="email"
+          {...register('email')}
+          error={errors.email?.message}
+        />
+        <Input
+          label="Password"
+          type="password"
+          {...register('password')}
+          error={errors.password?.message}
+        />
+        <Input
+          label="Confirm Password"
+          type="password"
+          {...register('confirmPassword')}
+          error={errors.confirmPassword?.message}
+        />
+        <Button
           type="submit"
-          className="bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition">
-          Sign Up
-        </button>
+          variant="primary"
+          size="lg"
+          disabled={isSubmitting}
+          className="rounded disabled:opacity-50">
+          {isSubmitting ? 'Signing up...' : 'Sign Up'}
+        </Button>
         <div className="text-center text-sm mt-2">
           Already have an account?{' '}
           <Link to="/login" className="text-blue-600 hover:underline">

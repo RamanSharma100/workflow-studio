@@ -34,23 +34,32 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   const signIn = async (email: string, password: string) => {
-    dispatch({ type: 'SET_LOADING', payload: true });
-    try {
-      const {
-        data: { user, session },
-        error,
-      } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) throw error;
-      dispatch({ type: 'SET_USER', payload: { user, session } });
-    } catch (error: any) {
-      console.log('error', error);
-      dispatch({ type: 'SET_ERROR', payload: error.message });
-    } finally {
-      dispatch({ type: 'SET_LOADING', payload: false });
-    }
+    return new Promise<void>((resolve, reject) => {
+      (async () => {
+        dispatch({ type: 'SET_LOADING', payload: true });
+        try {
+          const {
+            data: { user, session },
+            error,
+          } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
+          if (error) throw error;
+          dispatch({ type: 'SET_USER', payload: { user, session } });
+          resolve();
+        } catch (error: any) {
+          dispatch({ type: 'SET_ERROR', payload: error.message });
+          if (error.message.includes('not confirmed')) {
+            await supabase.auth.resend({ type: 'signup', email });
+          }
+          reject(error);
+          throw error;
+        } finally {
+          dispatch({ type: 'SET_LOADING', payload: false });
+        }
+      })();
+    });
   };
 
   const signOut = async () => {
@@ -58,27 +67,60 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       await supabase.auth.signOut();
       dispatch({ type: 'SET_USER', payload: { user: null, session: null } });
-    } catch (error: any) {
-      dispatch({ type: 'SET_ERROR', payload: error.message });
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
     }
   };
 
   const signUp = async (email: string, password: string) => {
+    return new Promise<void>((resolve, reject) => {
+      (async () => {
+        dispatch({ type: 'SET_LOADING', payload: true });
+        try {
+          const {
+            data: { user, session },
+            error,
+          } = await supabase.auth.signUp({
+            email,
+            password,
+          });
+          if (error) throw error;
+          dispatch({ type: 'SET_USER', payload: { user, session } });
+          resolve();
+        } catch (error: any) {
+          dispatch({ type: 'SET_ERROR', payload: error.message });
+          reject(error);
+          throw error;
+        } finally {
+          dispatch({ type: 'SET_LOADING', payload: false });
+        }
+      })();
+    });
+  };
+
+  const forgotPassword = async (email: string) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
-      const {
-        data: { user, session },
-        error,
-      } = await supabase.auth.signUp({
-        email,
-        password,
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
-      dispatch({ type: 'SET_USER', payload: { user, session } });
     } catch (error: any) {
       dispatch({ type: 'SET_ERROR', payload: error.message });
+      throw error;
+    } finally {
+      dispatch({ type: 'SET_LOADING', payload: false });
+    }
+  };
+
+  const resetPassword = async (password: string) => {
+    dispatch({ type: 'SET_LOADING', payload: true });
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+    } catch (error: any) {
+      dispatch({ type: 'SET_ERROR', payload: error.message });
+      throw error;
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
     }
@@ -98,6 +140,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (error: any) {
       console.error('Get user error:', error);
       dispatch({ type: 'SET_ERROR', payload: error.message });
+      throw error;
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
     }
@@ -139,6 +182,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signIn,
         signOut,
         signUp,
+        forgotPassword,
+        resetPassword,
         isLoading: state.isLoading,
         error: state.error,
         isAuthenticated: state.isAuthenticated,
