@@ -127,11 +127,19 @@ impl WebService {
          let caps: Capabilities = match browser {
         "chrome" => {
             let mut chrome_caps = ChromeCapabilities::new();
+            
+            // Unconditionally add flags to prevent crashes on Linux environments (like missing setuid box permissions)
+            chrome_caps.add_arg("--no-sandbox").map_err(|e| OrchestratorError::Service(e.to_string()))?;
+            chrome_caps.add_arg("--disable-dev-shm-usage").map_err(|e| OrchestratorError::Service(e.to_string()))?;
+            chrome_caps.add_arg("--disable-gpu").map_err(|e| OrchestratorError::Service(e.to_string()))?;
+            
+            // Explicitly set the binary path so chromedriver knows exactly which downloaded chrome to use
+            if cfg!(target_os = "linux") {
+                 let _ = chrome_caps.set_binary("/tmp/chromium/chrome");
+            }
+
             if headless {
-                // chrome_caps.add_arg("--headless").map_err(|e| OrchestratorError::Service(e.to_string()))?;
-                chrome_caps.add_arg("--disable-gpu").map_err(|e| OrchestratorError::Service(e.to_string()))?;
-                chrome_caps.add_arg("--no-sandbox").map_err(|e| OrchestratorError::Service(e.to_string()))?;
-                chrome_caps.add_arg("--disable-dev-shm-usage").map_err(|e| OrchestratorError::Service(e.to_string()))?;
+                chrome_caps.add_arg("--headless").map_err(|e| OrchestratorError::Service(e.to_string()))?;
             }
             eprintln!("{}", serde_json::to_string(&chrome_caps).unwrap());
             chrome_caps.into()

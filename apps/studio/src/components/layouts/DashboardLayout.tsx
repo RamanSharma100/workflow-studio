@@ -9,7 +9,7 @@ import {
   FiSettings,
   FiUser,
 } from 'react-icons/fi';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { IoMdClose } from 'react-icons/io';
 
 import type { ReactNode } from 'react';
@@ -52,36 +52,43 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
 
-  const navItems: NavItem[] = [
-    {
-      label: 'Dashboard',
-      icon: FiHome,
-      href: '/dashboard',
-      active: pathname === '/dashboard',
-      onClick: () => (isMobile || isTablet ? setSidebarOpen(false) : undefined),
-    },
-    {
-      label: 'Studio',
-      icon: FiCpu,
-      href: '/dashboard/studio',
-      active: pathname.startsWith('/dashboard/studio'),
-      onClick: () => (isMobile || isTablet ? setSidebarOpen(false) : undefined),
-    },
-    {
-      label: 'Profile',
-      icon: FiUser,
-      href: '/dashboard/profile',
-      active: pathname === '/dashboard/profile',
-      onClick: () => (isMobile || isTablet ? setSidebarOpen(false) : undefined),
-    },
-    {
-      label: 'Settings',
-      icon: FiSettings,
-      href: '/dashboard/settings',
-      active: pathname === '/dashboard/settings',
-      onClick: () => (isMobile || isTablet ? setSidebarOpen(false) : undefined),
-    },
-  ];
+  const navItems: NavItem[] = useMemo(
+    () => [
+      {
+        label: 'Dashboard',
+        icon: FiHome,
+        href: '/dashboard',
+        active: pathname === '/dashboard',
+        onClick: () =>
+          isMobile || isTablet ? setSidebarOpen(false) : undefined,
+      },
+      {
+        label: 'Studio',
+        icon: FiCpu,
+        href: '/dashboard/studio',
+        active: pathname.startsWith('/dashboard/studio'),
+        onClick: () =>
+          isMobile || isTablet ? setSidebarOpen(false) : undefined,
+      },
+      {
+        label: 'Profile',
+        icon: FiUser,
+        href: '/dashboard/profile',
+        active: pathname === '/dashboard/profile',
+        onClick: () =>
+          isMobile || isTablet ? setSidebarOpen(false) : undefined,
+      },
+      {
+        label: 'Settings',
+        icon: FiSettings,
+        href: '/dashboard/settings',
+        active: pathname === '/dashboard/settings',
+        onClick: () =>
+          isMobile || isTablet ? setSidebarOpen(false) : undefined,
+      },
+    ],
+    [pathname, isMobile, isTablet]
+  );
 
   const activeNavItem = navItems.find((item) => item.active);
 
@@ -89,7 +96,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     if (!isMobile && !isTablet) {
       setSidebarOpen(!pathname.startsWith(navItems[1].href!));
     }
-  }, [pathname, isMobile, isTablet]);
+  }, [pathname, isMobile, isTablet, navItems]);
 
   return (
     <div
@@ -145,7 +152,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                     'border-r z-10 border-neutral-200 shadow-none'
                   )}
                 />
-                {/* add close button */}
+                {/* close button */}
                 <button
                   className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"
                   onClick={() => setSidebarOpen(false)}>

@@ -18,7 +18,6 @@ export type NavItem = {
 };
 
 type SidebarProps = HTMLAttributes<HTMLDivElement> & {
-  children?: React.ReactNode;
   className?: string;
   width?: string;
   position?: 'left' | 'right';
@@ -34,7 +33,6 @@ type SidebarProps = HTMLAttributes<HTMLDivElement> & {
 };
 
 const Sidebar = ({
-  children,
   className = '',
   width = '200px',
   position = 'left',
@@ -129,9 +127,8 @@ const Sidebar = ({
               key={label}
               to={href}
               className={clsx(
-                'flex items-center px-3 py-2.5 mx-1 mb-1 text-sm text-[var(--color-text)] dark:text-[var(--color-text-dark)] hover:bg-[var(--color-surface)] dark:hover:bg-[var(--color-surface-dark)] transition rounded-lg',
-                active &&
-                  'bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]',
+                'flex items-center px-3 py-2.5 mx-1 mb-1 text-sm text-text dark:text-dark hover:bg-surface dark:hover:bg-surface-dark transition rounded-lg',
+                active && 'bg-surface dark:bg-surface-dark',
                 props.navitemclassname
               )}
               style={props.navitemstyle}
@@ -140,7 +137,7 @@ const Sidebar = ({
                 (typeof Icon === 'string' ? (
                   <span className="mr-3 text-lg">{Icon}</span>
                 ) : (
-                  <Icon className="mr-3 text-lg flex-shrink-0" />
+                  <Icon className="mr-3 text-lg shrink-0" />
                 ))}
               <span className="flex-1 truncate">{label}</span>
               {renderBadge(badge)}
@@ -149,9 +146,8 @@ const Sidebar = ({
             <button
               key={label}
               className={clsx(
-                'flex items-center w-full px-3 py-2.5 mx-1 mb-1 text-sm text-[var(--color-text)] dark:text-[var(--color-text-dark)] hover:bg-[var(--color-surface)] dark:hover:bg-[var(--color-surface-dark)] transition text-left rounded-lg',
-                active &&
-                  'bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]',
+                'flex items-center w-full px-3 py-2.5 mx-1 mb-1 text-sm text-text dark:text-text-dark hover:bg-surface dark:hover:bg-surface-dark transition text-left rounded-lg',
+                active && 'bg-surface dark:bg-dark',
                 props.navitemclassname
               )}
               style={props.navitemstyle}
@@ -160,7 +156,7 @@ const Sidebar = ({
                 (typeof Icon === 'string' ? (
                   <span className="mr-3 text-lg">{Icon}</span>
                 ) : (
-                  <Icon className="mr-3 text-lg flex-shrink-0" />
+                  <Icon className="mr-3 text-lg shrink-0" />
                 ))}
               <span className="flex-1 truncate">{label}</span>
               {renderBadge(badge)}

@@ -44,7 +44,7 @@ const OAuthPage = () => {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${session?.access_token}`,
           },
-        }
+        },
       );
 
       if (response.status === 200) {
@@ -98,7 +98,7 @@ const OAuthPage = () => {
             </Link>
           </p>
         </div>
-      ) : agentId ? (
+      ) : agentId || tempAgentId ? (
         <>
           <p className="mb-4 text-gray-700">
             You are trying to login to agent with ID:{' '}
@@ -109,7 +109,7 @@ const OAuthPage = () => {
               'px-6 py-2 rounded-xl transition-colors font-semibold flex items-center gap-2',
               loading
                 ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
-                : 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer'
+                : 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer',
             )}
             onClick={handleAgentAuth}
             disabled={loading}>

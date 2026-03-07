@@ -125,37 +125,46 @@ func ValidateUserToken(db *pgx.Conn, h http.Handler) http.Handler {
 
 		tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 
-		parsedToken, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				fmt.Println("Unexpected signing method:", token.Header["alg"])
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
-				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-			}
+		// Supabase new projects issue ES256 (ECDSA) signed JWTs.
+		// Since we cannot verify ES256 with an HMAC secret (`jwt.SigningMethodHMAC`),
+		// we validate the token by calling the Supabase Auth API natively.
+		supabaseURL := os.Getenv("SUPABASE_URL")
+		supabaseAPIKey := os.Getenv("SUPABASE_API_KEY")
 
-			secret := os.Getenv("SUPABSE_JWT_SECRET")
+		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, supabaseURL+"/auth/v1/user", nil)
+		if err != nil {
+			fmt.Println("Failed to create Supabase request:", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		req.Header.Set("Authorization", "Bearer "+tokenString)
+		req.Header.Set("apikey", supabaseAPIKey)
 
-			return []byte(secret), nil
-		})
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			fmt.Println("Supabase token validation failed (network error):", err)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		defer res.Body.Close()
 
-		if err != nil || !parsedToken.Valid {
-			fmt.Println("Invalid token:", err)
+		if res.StatusCode != http.StatusOK {
+			fmt.Println("Supabase token validation failed, status:", res.StatusCode)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
 
-		claims, ok := parsedToken.Claims.(jwt.MapClaims)
-		if !ok || claims["sub"] == nil {
-			fmt.Println("Invalid token claims")
+		var user struct {
+			ID    string `json:"id"`
+			Email string `json:"email"`
+		}
+		if err := json.NewDecoder(res.Body).Decode(&user); err != nil || user.ID == "" {
+			fmt.Println("Failed to decode Supabase user response:", err)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
 
-		userID, ok := claims["sub"].(string)
-		if !ok {
-			fmt.Println("Invalid user ID in token claims")
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-
-		}
+		userID := user.ID
 
 		var agentID string
 		// check the hitted route is not /agent/init

@@ -10,6 +10,7 @@ const OAuth = lazy(() => import('./pages/OAuth'));
 const Signup = lazy(() => import('./pages/Signup'));
 const Studio = lazy(() => import('./pages/Studio'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const AgentsPage = lazy(() => import('./pages/Agents'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 
@@ -78,6 +79,24 @@ const AppRouter = () => {
           <Route
             key="studio-nested-route"
             path="studio"
+            element={
+              <ProtectedRoute isPrivate>
+                <h1> Studio Home Page</h1>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            key="agents-nested-route"
+            path="studio/agents"
+            element={
+              <ProtectedRoute isPrivate>
+                <AgentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            key="studio-nested-route"
+            path="studio/:workflowId"
             element={
               <ProtectedRoute isPrivate>
                 <Studio />

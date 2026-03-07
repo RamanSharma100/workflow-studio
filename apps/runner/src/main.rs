@@ -49,8 +49,6 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
     let mut current_agent_id: Option<String> = agent_id.map(|s| s.to_string());
 
     while let Some(event) = stream.next().await {
-        
-
         match event {
             Ok(SSE::Event(ev)) => {
                 println!("Received event: {:?}", ev);

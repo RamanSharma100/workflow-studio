@@ -73,7 +73,10 @@ const Dashboard = () => {
         <div className="grid grid-cols-4 gap-6 mb-8">
           <StatCard
             title="Total Agents"
-            titleLink={{ href: '/agents', label: 'Manage Agents' }}
+            titleLink={{
+              href: '/dashboard/studio/agents',
+              label: 'Manage Agents',
+            }}
             value={stats?.agents.total || 0}
             icon={<FaUsers className="text-blue-500" />}
             subtitle="All registered agents"
