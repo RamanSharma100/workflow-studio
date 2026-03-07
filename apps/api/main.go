@@ -42,6 +42,11 @@ func main() {
 
 	protected_main.HandleFunc("/agent/trigger", handlers.TriggerHandler).Methods(http.MethodPost)
 	protected_main.HandleFunc("/agent/confirm", handlers.ConfirmAgent).Methods(http.MethodPost)
+	
+	// Workflow API Endpoints
+	protected_main.HandleFunc("/workflows", handlers.CreateWorkflowHandler).Methods(http.MethodPost)
+	protected_main.HandleFunc("/workflows", handlers.ListWorkflowsHandler).Methods(http.MethodGet)
+
 	api.HandleFunc("/agent/init", handlers.InitAgent).Methods(http.MethodGet)
 	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)
 

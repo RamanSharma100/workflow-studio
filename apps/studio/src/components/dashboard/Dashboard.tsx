@@ -1,5 +1,4 @@
-import { DashboardService, type Stats } from '@/services/dashboard.service';
-import { useEffect, useState } from 'react';
+import { DashboardService } from '@/services/dashboard.service';
 import { ActivityIndicator, Button, Card, StatCard } from '@/shared';
 import {
   FaUsers,
@@ -13,28 +12,22 @@ import {
 import { LuActivity } from 'react-icons/lu';
 import { FaPlus } from 'react-icons/fa';
 import useAuth from '@/hooks/useAuth';
+import { useQuery } from '@tanstack/react-query';
 
 const Dashboard = () => {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const statsData = await DashboardService.getStats();
-      console.log('Fetched stats:', statsData);
-      setStats(statsData);
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const {
+    data: stats,
+    isLoading: loading,
+    isRefetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['dashboard-stats'],
+    queryFn: async () => {
+      return await DashboardService.getStats();
+    },
+  });
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
@@ -52,19 +45,21 @@ const Dashboard = () => {
           </div>
           <div className="flex gap-1">
             <Button
-              href="/workflow/add"
+              href="/dashboard/studio/new"
               variant="primary"
               className="mr-2 flex items-center gap-2">
               <FaPlus className="mt-0.5" />
               Create Workflow
             </Button>
             <Button
-              onClick={fetchData}
+              onClick={() => refetch()}
               variant="outline"
-              disabled={loading}
+              disabled={loading || isRefetching}
               className="flex items-center gap-1"
               title="Refresh Dashboard Data">
-              <FaSync className={loading ? 'animate-spin' : ''} />
+              <FaSync
+                className={loading || isRefetching ? 'animate-spin' : ''}
+              />
             </Button>
           </div>
         </div>
@@ -107,7 +102,7 @@ const Dashboard = () => {
             value={
               stats?.agents.total
                 ? `${Math.round(
-                    (stats.agents.active / stats.agents.total) * 100
+                    (stats.agents.active / stats.agents.total) * 100,
                   )}%`
                 : '0%'
             }
