@@ -1,7 +1,7 @@
 const NodeSidebar = () => {
   const handleDragStart = (
     event: React.DragEvent<HTMLLIElement>,
-    nodeType: string
+    nodeType: string,
   ) => {
     event.dataTransfer.setData('text/plain', nodeType);
     event.dataTransfer.effectAllowed = 'move';

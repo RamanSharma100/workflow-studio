@@ -15,6 +15,7 @@ const Dashboard = lazy(() => import('./pages/dashboard'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const CreateNewPage = lazy(() => import('./pages/dashboard/studio/New'));
+const StudioHome = lazy(() => import('./pages/dashboard/studio/StudioHome'));
 
 interface RouteConfig {
   path?: string;
@@ -54,7 +55,7 @@ const appRoutes: RouteConfig[] = [
           {
             index: true,
             isPrivate: true,
-            element: <h1>Studio Home Page</h1>,
+            element: <StudioHome />,
           },
           {
             path: 'new',

@@ -46,6 +46,9 @@ func main() {
 	// Workflow API Endpoints
 	protected_main.HandleFunc("/workflows", handlers.CreateWorkflowHandler).Methods(http.MethodPost)
 	protected_main.HandleFunc("/workflows", handlers.ListWorkflowsHandler).Methods(http.MethodGet)
+	protected_main.HandleFunc("/workflows/{id}", handlers.GetWorkflowHandler).Methods(http.MethodGet)
+	protected_main.HandleFunc("/workflows/{id}", handlers.UpdateWorkflowHandler).Methods(http.MethodPut, http.MethodPatch)
+	protected_main.HandleFunc("/workflows/{id}", handlers.DeleteWorkflowHandler).Methods(http.MethodDelete)
 
 	api.HandleFunc("/agent/init", handlers.InitAgent).Methods(http.MethodGet)
 	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)

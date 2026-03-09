@@ -18,7 +18,9 @@ import { WorkflowService } from '@/services/workflow.service';
 const Toolbar = () => {
   const api = useAPI(true);
   const {
-    state: { steps: nodes },
+    state: {
+      workflow: { steps: nodes },
+    },
   } = useWorkflow();
   const toast = useToast();
 

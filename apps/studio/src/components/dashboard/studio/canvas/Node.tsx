@@ -23,10 +23,9 @@ const Node = ({ title, domain, id }: NodeProps) => {
     dispatch,
   } = useWorkflow();
   const nodeType = domain || 'terminal';
-
   const handleDrop = async (
     event: React.DragEvent<HTMLDivElement>,
-    data: any
+    data: any,
   ) => {
     if (!data) {
       return;

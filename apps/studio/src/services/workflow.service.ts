@@ -4,7 +4,6 @@ import type { Workflow, WorkflowStep } from '@/models/workflow';
 import type { FlowAction } from '@/types/flowstate';
 import type { UseAPIReturn } from '@/hooks/useAPI';
 import type { ToastContextProps } from '@/context/contexts';
-import { supabase } from '@/helpers/supabase';
 
 import { TreeArrayHelpers } from '@/utils/tree.helpers';
 import { exampleWorkflow } from '@/data/workflow';
@@ -12,9 +11,13 @@ import { exampleWorkflow } from '@/data/workflow';
 export type WorkflowData = {
   id: string;
   name: string;
-  user_id: string;
+  userId: string;
   description?: string;
   data?: Workflow;
+  createdAt?: string;
+  updatedAt?: string;
+  lastRunAt?: string;
+  lastRunStatus?: string;
 };
 export class WorkflowService {
   private static validate = (workflow: WorkflowData) => {
@@ -31,38 +34,56 @@ export class WorkflowService {
     return errors;
   };
 
-  static new = async (workflow: WorkflowData): Promise<WorkflowData> => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) throw new Error('User not found');
-
+  static new = async (
+    api: UseAPIReturn,
+    workflow: WorkflowData,
+  ): Promise<WorkflowData> => {
     const errors = this.validate(workflow);
-
     if (errors.length > 0) {
       throw new Error(JSON.stringify(errors));
     }
 
     const payload = {
-      ...workflow,
-      user_id: user.id,
+      name: workflow.name,
+      description: workflow.description,
       data: workflow.data ?? null,
-    } as unknown as any;
-    const { data, error } = await supabase
-      .from('workflows')
-      .insert([payload])
-      .single();
+    };
 
-    if (error) throw new Error(error.message);
+    return await api.post('/workflows', payload);
+  };
 
-    return data;
+  static getAll = async (api: UseAPIReturn): Promise<WorkflowData[]> => {
+    return await api.get('/workflows');
+  };
+
+  static getById = async (
+    api: UseAPIReturn,
+    id: string,
+  ): Promise<WorkflowData> => {
+    return await api.get(`/workflows/${id}`);
+  };
+
+  static update = async (
+    api: UseAPIReturn,
+    id: string,
+    workflow: Partial<WorkflowData>,
+  ): Promise<WorkflowData> => {
+    const payload = {
+      name: workflow.name,
+      description: workflow.description,
+      data: workflow.data,
+    };
+    return await api.patch(`/workflows/${id}`, payload);
+  };
+
+  static delete = async (api: UseAPIReturn, id: string): Promise<void> => {
+    return await api.delete(`/workflows/${id}`);
   };
 
   static addStep = async (
     step: WorkflowStep,
     steps: WorkflowStep[],
-    dispatch: Dispatch<FlowAction>
+    dispatch: Dispatch<FlowAction>,
   ): Promise<void> => {
     steps = TreeArrayHelpers.addNode(steps, step);
 
@@ -73,7 +94,7 @@ export class WorkflowService {
   static deleteStep = async (
     id: string,
     steps: WorkflowStep[],
-    dispatch: Dispatch<FlowAction>
+    dispatch: Dispatch<FlowAction>,
   ): Promise<void> => {
     steps = TreeArrayHelpers.deleteNode(steps, id);
 
@@ -83,7 +104,7 @@ export class WorkflowService {
   static run = async (
     api: UseAPIReturn,
     _nodes: WorkflowStep[],
-    toast: ToastContextProps
+    toast: ToastContextProps,
   ) => {
     // if (nodes[0].children?.length === 0) {
     //   return toast.error('Please add alteast one action to run worflow');

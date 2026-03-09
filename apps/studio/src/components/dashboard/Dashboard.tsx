@@ -12,7 +12,12 @@ import {
 import { LuActivity } from 'react-icons/lu';
 import { FaPlus } from 'react-icons/fa';
 import useAuth from '@/hooks/useAuth';
+import useAPI from '@/hooks/useAPI';
 import { useQuery } from '@tanstack/react-query';
+import {
+  WorkflowService,
+  type WorkflowData,
+} from '@/services/workflow.service';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -28,6 +33,25 @@ const Dashboard = () => {
       return await DashboardService.getStats();
     },
   });
+
+  const api = useAPI(true);
+
+  const {
+    data: workflows,
+    isLoading: workflowsLoading,
+    isRefetching: workflowsRefetching,
+    refetch: refetchWorkflows,
+  } = useQuery<WorkflowData[]>({
+    queryKey: ['dashboard-workflows'],
+    queryFn: async () => {
+      return await WorkflowService.getAll(api);
+    },
+  });
+
+  const handleRefetch = () => {
+    refetch();
+    refetchWorkflows();
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
@@ -52,20 +76,32 @@ const Dashboard = () => {
               Create Workflow
             </Button>
             <Button
-              onClick={() => refetch()}
+              onClick={handleRefetch}
               variant="outline"
-              disabled={loading || isRefetching}
+              disabled={
+                loading ||
+                isRefetching ||
+                workflowsLoading ||
+                workflowsRefetching
+              }
               className="flex items-center gap-1"
               title="Refresh Dashboard Data">
               <FaSync
-                className={loading || isRefetching ? 'animate-spin' : ''}
+                className={
+                  loading ||
+                  isRefetching ||
+                  workflowsLoading ||
+                  workflowsRefetching
+                    ? 'animate-spin'
+                    : ''
+                }
               />
             </Button>
           </div>
         </div>
 
         {/* Stats Card */}
-        <div className="grid grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-5 gap-6 mb-8">
           <StatCard
             title="Total Agents"
             titleLink={{
@@ -110,6 +146,18 @@ const Dashboard = () => {
             subtitle="Overall availability"
             loading={loading}
             className="border-l-4 border-l-purple-500"
+          />
+          <StatCard
+            title="Total Workflows"
+            titleLink={{
+              href: '/dashboard/studio',
+              label: 'View Studio',
+            }}
+            value={workflows?.length ?? 0}
+            icon={<FaServer className="text-teal-500" />}
+            subtitle="Automations configured"
+            loading={workflowsLoading}
+            className="border-l-4 border-l-teal-500"
           />
         </div>
 
@@ -209,7 +257,7 @@ const Dashboard = () => {
         )}
 
         {/* Loading State */}
-        {loading && (
+        {(loading || workflowsLoading) && (
           <div className="text-center py-12">
             <FaSync className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-4" />
             <p className="text-gray-600 dark:text-gray-400">

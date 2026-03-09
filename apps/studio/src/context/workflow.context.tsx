@@ -1,53 +1,56 @@
-import { useReducer, type ReactNode } from 'react';
+import { useReducer, useEffect, type ReactNode } from 'react';
 import type { FlowAction, FlowState } from '../types/flowstate';
 import { v4 as uuidv4 } from 'uuid';
 import { WorkflowContext } from './contexts';
-import { exampleWorkflow } from '@/data/workflow';
 import { type Workflow, type WorkflowStep } from '@/models/workflow';
+import { type WorkflowData } from '@/services/workflow.service';
 
-const steps: WorkflowStep[] = [
-  {
-    id: uuidv4(),
-    title: 'Start',
-    domain: 'terminal',
-    action: 'none',
-    app: 'none',
-    config: {},
-    position: { x: 0, y: 0 },
-    onFail: 'stop',
-    children: [],
-  },
-  ...exampleWorkflow.steps.map((step) => ({
-    ...step,
-    position: { x: 0, y: 0 },
-    children: [],
-  })),
-  {
-    id: uuidv4(),
-    title: 'End',
-    domain: 'terminal',
-    action: 'none',
-    app: 'none',
-    config: { ms: 0 },
-    position: { x: 0, y: 0 },
-    onFail: 'stop',
-    children: [],
-  },
-];
+const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
+  if (data && data.length > 0) {
+    return data;
+  }
+  return [
+    {
+      id: uuidv4(),
+      title: 'Start',
+      domain: 'terminal',
+      action: 'none',
+      app: 'none',
+      config: {},
+      position: { x: 0, y: 0 },
+      onFail: 'stop',
+      children: [],
+    },
+    {
+      id: uuidv4(),
+      title: 'End',
+      domain: 'terminal',
+      action: 'none',
+      app: 'none',
+      config: { ms: 0 },
+      position: { x: 0, y: 0 },
+      onFail: 'stop',
+      children: [],
+    },
+  ];
+};
 
-const initialState: FlowState = {
-  workflow: {
-    ...exampleWorkflow,
-    steps,
-  } as Workflow,
-  selectedStepId: null,
-  // edges: [
-  //   {
-  //     id: uuidv4(),
-  //     source: steps[0].id,
-  //     target: steps[1].id,
-  //   },
-  // ],
+const getInitialState = (workflowData?: WorkflowData): FlowState => {
+  return {
+    workflow: {
+      id: workflowData?.id || uuidv4(),
+      name: workflowData?.name || 'Untitled Workflow',
+      description: workflowData?.description || '',
+      variables: {},
+      steps: getInitialSteps(workflowData?.data),
+      settings: {
+        execution: 'sequential',
+        os: 'linux',
+        retry: { count: 0, delayMs: 0 },
+      },
+    } as unknown as Workflow, // Keep as Workflow for components expecting it
+    selectedStepId: null,
+  };
 };
 
 const reducer = (state: FlowState, action: FlowAction): FlowState => {
@@ -63,25 +66,39 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
     case 'SET_SELECTED_STEP':
       return { ...state, selectedStepId: action.payload };
 
-    // case 'ADD_EDGE':
-    //   return {
-    //     ...state,
-    //     edges: [...state.edges, { ...action.payload, id: uuidv4() }],
-    //   };
-
-    // case 'REMOVE_EDGE':
-    //   return {
-    //     ...state,
-    //     edges: state.edges.filter((e) => e.id !== action.payload),
-    //   };
-
     default:
       return state;
   }
 };
 
-const WorkflowProvider = ({ children }: { children: ReactNode }) => {
-  const [state, dispatch] = useReducer(reducer, initialState);
+type WorkflowProviderProps = {
+  children: ReactNode;
+  initialWorkflow?: WorkflowData;
+};
+
+const WorkflowProvider = ({
+  children,
+  initialWorkflow,
+}: WorkflowProviderProps) => {
+  // Use getInitialState directly instead of passing initialWorkflow so TS allows it and it creates fresh state
+  const [state, dispatch] = useReducer(
+    reducer,
+    getInitialState(initialWorkflow),
+  );
+
+  // Update state if initialWorkflow changes on the fly
+  useEffect(() => {
+    if (
+      initialWorkflow &&
+      initialWorkflow.data &&
+      initialWorkflow.data.length > 0
+    ) {
+      if (initialWorkflow.data !== state.workflow.steps) {
+        dispatch({ type: 'UPDATE_STEP', payload: initialWorkflow.data });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialWorkflow]);
 
   return (
     <WorkflowContext.Provider value={{ state, dispatch }}>

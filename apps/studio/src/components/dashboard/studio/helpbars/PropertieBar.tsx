@@ -56,7 +56,7 @@ const PropertiesBar = () => {
 
   const selectedNode = TreeArrayHelpers.findNode<WorkflowStep>(
     nodes,
-    selectedStepId!
+    selectedStepId!,
   );
 
   const handleClick = (event: React.MouseEvent) => {
@@ -99,7 +99,7 @@ const PropertiesBar = () => {
       {
         ...selectedNode,
         [updatedProperty]: updatedValue,
-      }
+      },
     );
 
     dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });

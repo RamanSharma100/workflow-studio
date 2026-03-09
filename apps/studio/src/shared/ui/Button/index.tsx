@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { FaSpinner } from 'react-icons/fa6';
 import type { ButtonHTMLAttributes } from 'react';
+import { Link } from 'react-router-dom';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children: React.ReactNode;
@@ -64,6 +65,31 @@ const Button = ({
   ...props
 }: ButtonProps) => {
   if (props.href) {
+    if (props.href?.startsWith('/')) {
+      const { href, ...rest } = props;
+      return (
+        <Link
+          {...(rest as any)}
+          to={href}
+          className={clsx(
+            base,
+            variants[variant],
+            sizes[size],
+            className,
+            {
+              'd-flex items-center justify-center': !loading,
+            },
+            {
+              'opacity-50 cursor-not-allowed!': disabled || loading,
+            },
+          )}
+          onClick={onClick as any}>
+          {loading && <FaSpinner className="animate-spin mr-2" />}
+          {children}
+        </Link>
+      );
+    }
+
     const linkProps = props as React.AnchorHTMLAttributes<HTMLAnchorElement>;
     return (
       <a
@@ -78,7 +104,7 @@ const Button = ({
           },
           {
             'opacity-50 cursor-not-allowed!': disabled || loading,
-          }
+          },
         )}
         onClick={onClick}>
         {loading && <FaSpinner className="animate-spin mr-2" />}
@@ -99,7 +125,7 @@ const Button = ({
         },
         {
           'd-flex items-center justify-center': !loading,
-        }
+        },
       )}
       disabled={disabled || loading}
       onClick={onClick}>

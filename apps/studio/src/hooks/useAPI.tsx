@@ -29,7 +29,7 @@ const useAPI = (auth: boolean = false): UseAPIReturn => {
       headers: getHeaders(),
       params,
     });
-    return response.data;
+    return response;
   };
 
   const post = async (url: string, data?: Record<string, any>) => {

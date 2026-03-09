@@ -3,9 +3,9 @@ import { Card, Button, Form, Field } from '@/shared';
 import { FaLaptopCode, FaWrench } from 'react-icons/fa';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import axios from 'axios';
-import useAuth from '@/hooks/useAuth';
+import useAPI from '@/hooks/useAPI';
 import useToast from '@/hooks/useToast';
+import { WorkflowService } from '@/services/workflow.service';
 
 const createWorkflowSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters'),
@@ -18,27 +18,18 @@ type CreateWorkflowData = z.infer<typeof createWorkflowSchema>;
 const CreateNew = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { session } = useAuth();
+  const api = useAPI(true);
   const toast = useToast();
-  const API_URL =
-    import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080/api';
 
   const createMutation = useMutation({
     mutationFn: async (data: CreateWorkflowData) => {
-      const token = session?.access_token;
-
-      const response = await axios.post(`${API_URL}/workflows`, data, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-      return response.data;
+      // @ts-ignore
+      return await WorkflowService.new(api, data);
     },
     onSuccess: () => {
       toast.success('Workflow created securely and cached successfully!');
-      queryClient.invalidateQueries({ queryKey: ['workflows'] });
-      navigate('/dashboard');
+      queryClient.invalidateQueries({ queryKey: ['dashboard-workflows'] });
+      navigate(`/dashboard/studio`);
     },
     onError: (error) => {
       console.error(error);
