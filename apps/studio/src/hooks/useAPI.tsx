@@ -19,16 +19,25 @@ const useAPI = (auth: boolean = false): UseAPIReturn => {
 
     if (auth && session?.access_token) {
       headers['Authorization'] = `Bearer ${session.access_token}`;
+      console.log(
+        '🔍 useAPI - Using Bearer token, token starts with:',
+        session.access_token.substring(0, 50) + '...',
+      );
+    } else if (auth) {
+      console.log('🔍 useAPI - No session token available despite auth=true');
     }
 
     return headers;
   };
 
   const get = async (url: string, params?: Record<string, any>) => {
+    const headers = getHeaders();
+    console.log('🔍 useAPI.get() - URL:', url, 'Headers:', headers);
     const response = await axiosClient.get(url, {
-      headers: getHeaders(),
+      headers,
       params,
     });
+    console.log('🔍 useAPI.get() - Response:', response);
     return response;
   };
 

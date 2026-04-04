@@ -3,62 +3,110 @@ import PropertyItem from './PropertyItem';
 
 type WebDomainPropertiesProps = {
   step: WorkflowStep;
+  onUpdate: (property: string, value: any) => void;
 };
 
-const WebDomainProperties = (props: WebDomainPropertiesProps) => {
-  const {
-    step: { config },
-  } = props;
-  const c: any = config as any;
-  const cKeys = Object.keys(config || {});
+const WebDomainProperties = ({ step, onUpdate }: WebDomainPropertiesProps) => {
+  const { action, config } = step;
+  const c: any = config || {};
+
   return (
-    <div className="space-y-4">
-      {cKeys.includes('fullPage') && (
+    <div className="space-y-4 pt-2">
+      {/* Navigation Configuration */}
+      {action === 'navigate' && (
         <PropertyItem
-          label="Full Page"
-          type="checkbox"
-          value={c['fullPage'] || false}
-          onChange={(value) => console.log('value changed', value)}
-        />
-      )}
-
-      {cKeys.includes('saveAs') && (
-        <PropertyItem
-          label="Save As"
+          label="Destination URL"
           type="text"
-          value={c['saveAs'] || ''}
-          onChange={(value) => console.log('value changed', value)}
-          placeholder="screenshot"
-        />
-      )}
-
-      {cKeys.includes('url') && (
-        <PropertyItem
-          label="URL"
-          type="text"
-          value={c['url'] || ''}
-          onChange={(value) => console.log('value changed', value)}
+          value={c.url || ''}
+          onChange={(value) => onUpdate('config.url', value)}
           placeholder="https://example.com"
         />
       )}
 
-      {cKeys.includes('selector') && (
+      {/* Selector-based Actions (Click, Type, Wait, etc.) */}
+      {['click', 'type', 'waitForSelector'].includes(action as string) && (
         <PropertyItem
-          label="Selector"
+          label="CSS Selector"
           type="text"
-          value={c['selector'] || ''}
-          onChange={(value) => console.log('value changed', value)}
-          placeholder="e.g. div.classname"
+          value={c.selector || ''}
+          onChange={(value) => onUpdate('config.selector', value)}
+          placeholder="e.g. button.submit or #username"
         />
       )}
 
-      {cKeys.includes('timeoutMs') && (
+      {/* Timeout for Waiting */}
+      {action === 'waitForSelector' && (
         <PropertyItem
           label="Timeout (ms)"
           type="number"
-          value={c['timeoutMs'] || 15000}
-          onChange={(value) => console.log('value changed', value)}
+          value={c.timeoutMs || 15000}
+          onChange={(v: any) => onUpdate('config.timeoutMs', Number(v))}
           placeholder="15000"
+        />
+      )}
+
+      {/* Typing Configuration */}
+      {action === 'type' && (
+        <div className="space-y-4">
+          <PropertyItem
+            label="Text to Type"
+            type="text"
+            value={c.text || ''}
+            onChange={(value) => onUpdate('config.text', value)}
+            placeholder="Enter text..."
+          />
+          <PropertyItem
+            label="Clear Field Before Typing"
+            type="checkbox"
+            value={c.clear ?? true}
+            onChange={(value) => onUpdate('config.clear', value)}
+          />
+        </div>
+      )}
+
+      {/* Evaluate Scripting */}
+      {action === 'evaluate' && (
+        <div className="space-y-4">
+          <PropertyItem
+            label="JavaScript Script"
+            type="text"
+            value={c.script || ''}
+            onChange={(value) => onUpdate('config.script', value)}
+            placeholder="() => document.title"
+          />
+          <PropertyItem
+            label="Script Arguments (JSON Array)"
+            type="text"
+            value={c.args ? JSON.stringify(c.args) : '[]'}
+            onChange={(value) => {
+              try {
+                const p = JSON.parse(value);
+                if (Array.isArray(p)) onUpdate('config.args', p);
+              } catch (e) {}
+            }}
+            placeholder="[1, 2, 3]"
+          />
+        </div>
+      )}
+
+      {/* Screenshot Configuration */}
+      {action === 'screenshot' && (
+        <PropertyItem
+          label="Capture Full Page"
+          type="checkbox"
+          value={c.fullPage || false}
+          onChange={(value) => onUpdate('config.fullPage', value)}
+        />
+      )}
+
+      {/* Shared Result Handling (Save As) */}
+      {['evaluate', 'screenshot'].includes(action as string) && (
+        <PropertyItem
+          label="Save Result To Variable"
+          type="text"
+          value={c.saveAs || ''}
+          onChange={(value) => onUpdate('config.saveAs', value)}
+          placeholder="e.g. page_data"
         />
       )}
     </div>

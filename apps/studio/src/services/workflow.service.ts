@@ -6,7 +6,6 @@ import type { UseAPIReturn } from '@/hooks/useAPI';
 import type { ToastContextProps } from '@/context/contexts';
 
 import { TreeArrayHelpers } from '@/utils/tree.helpers';
-import { exampleWorkflow } from '@/data/workflow';
 
 export type WorkflowData = {
   id: string;
@@ -53,7 +52,36 @@ export class WorkflowService {
   };
 
   static getAll = async (api: UseAPIReturn): Promise<WorkflowData[]> => {
-    return await api.get('/workflows');
+    try {
+      const result = await api.get('/workflows');
+      console.log('🔍 WorkflowService.getAll() raw result:', result);
+      console.log(
+        '🔍 Result type:',
+        typeof result,
+        'Is array?',
+        Array.isArray(result),
+      );
+      if (result && typeof result === 'object') {
+        console.log('🔍 Result keys:', Object.keys(result));
+      }
+      const workflows = Array.isArray(result) ? result : result?.data || [];
+      console.log(
+        '🔍 Parsed workflows:',
+        workflows,
+        'Count:',
+        workflows.length,
+      );
+      return workflows;
+    } catch (error: any) {
+      console.error('❌ WorkflowService.getAll() error:', error);
+      console.error('❌ Error message:', error.message);
+      console.error('❌ Error code:', error.code);
+      if (error.response) {
+        console.error('❌ Response status:', error.response.status);
+        console.error('❌ Response data:', error.response.data);
+      }
+      throw error;
+    }
   };
 
   static getById = async (
@@ -103,19 +131,55 @@ export class WorkflowService {
 
   static run = async (
     api: UseAPIReturn,
-    _nodes: WorkflowStep[],
+    workflow: Workflow, // Pass the whole workflow object
     toast: ToastContextProps,
   ) => {
-    // if (nodes[0].children?.length === 0) {
-    //   return toast.error('Please add alteast one action to run worflow');
-    // }
-    const res = await api.post(`/agent/trigger`, {
-      session_id: 'test_Session',
-      workflow: exampleWorkflow,
-    });
+    // Recursive function to check if we have any functional nodes (non-terminal)
+    const hasFunctionalSteps = (steps: WorkflowStep[]): boolean => {
+      for (const step of steps) {
+        if (step.domain !== 'terminal') return true;
+        if (step.children && hasFunctionalSteps(step.children)) return true;
+      }
+      return false;
+    };
 
-    const txt = res?.data?.text || res?.data?.message || res?.data || res;
-    console.log('Trigger response:', txt);
-    toast.success(txt);
+    if (!workflow.steps || !hasFunctionalSteps(workflow.steps)) {
+      return toast.error(
+        'Please add at least one functional step to run the workflow',
+      );
+    }
+
+    try {
+      const res = await api.post(`/agent/trigger`, {
+        session_id: `session_${Date.now()}`,
+        workflow: workflow,
+      });
+
+      const message = res?.message || 'Workflow triggered successfully';
+      toast.success(message);
+    } catch (error: any) {
+      console.error('Trigger failed:', error);
+
+      let errorMessage = 'Execution failed';
+
+      if (error.response) {
+        // Backend received the request and responded with a non-2xx status
+        errorMessage =
+          typeof error.response.data === 'string'
+            ? error.response.data
+            : error.response.data.message ||
+              error.response.data.error ||
+              errorMessage;
+      } else if (error.request) {
+        // Request was made but no response was received (Network Error / Server Offline)
+        errorMessage =
+          'Network Error: Cannot reach the backend server. Is it running on port 8080?';
+      } else {
+        // Something happened in setting up the request
+        errorMessage = error.message;
+      }
+
+      toast.error(errorMessage);
+    }
   };
 }

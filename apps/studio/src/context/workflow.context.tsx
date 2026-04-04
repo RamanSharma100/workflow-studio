@@ -42,7 +42,7 @@ const getInitialState = (workflowData?: WorkflowData): FlowState => {
       name: workflowData?.name || 'Untitled Workflow',
       description: workflowData?.description || '',
       variables: {},
-      steps: getInitialSteps(workflowData?.data),
+      steps: getInitialSteps(workflowData?.data?.steps),
       settings: {
         execution: 'sequential',
         os: 'linux',
@@ -91,10 +91,11 @@ const WorkflowProvider = ({
     if (
       initialWorkflow &&
       initialWorkflow.data &&
-      initialWorkflow.data.length > 0
+      initialWorkflow.data.steps &&
+      initialWorkflow.data.steps.length > 0
     ) {
-      if (initialWorkflow.data !== state.workflow.steps) {
-        dispatch({ type: 'UPDATE_STEP', payload: initialWorkflow.data });
+      if (initialWorkflow.data.steps !== state.workflow.steps) {
+        dispatch({ type: 'UPDATE_STEP', payload: initialWorkflow.data.steps });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

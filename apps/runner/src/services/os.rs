@@ -1,4 +1,5 @@
-use crate::utils::os::OsType;
+// use crate::utils::os::OsType;
+
 use crate::types::{WorkflowStep, OrchestratorError};
 
 use tokio::time::sleep;
@@ -32,16 +33,17 @@ impl OSService {
             },
             "type_text" => {
                 let text = step.config.get("text").and_then(|v| v.as_str()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing text field".into()))?;
-                self.enigo.text(text);
+                let _ = self.enigo.text(text);
                 Ok(json!({"ok": true}))
             },
             "mouse_click" => {
                 let x = step.config.get("x").and_then(|v| v.as_u64()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing x field".into()))?;
                 let y = step.config.get("y").and_then(|v| v.as_u64()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing y field".into()))?;
-                self.enigo.move_mouse(x as i32, y as i32, Coordinate::Abs);
-                self.click(Button::Left);
+                let _ = self.enigo.move_mouse(x as i32, y as i32, Coordinate::Abs);
+                let _ = self.click(Button::Left);
                 Ok(json!({"ok": true}))
             },
+
             "wait" => {
                 let ms = step.config.get("ms").and_then(|v| v.as_u64()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing ms field".into()))?;
                 sleep(Duration::from_millis(ms)).await;

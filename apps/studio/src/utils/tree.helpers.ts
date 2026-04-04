@@ -162,7 +162,7 @@ export class TreeArrayHelpers {
   ): T[] => {
     return nodes.reduce((acc: T[], node: T) => {
       if (node.id === id) {
-        return acc; // Skip the node to delete
+        return acc;
       }
       if (node.children) {
         const updatedChildren = TreeArrayHelpers.deleteNode(
@@ -180,4 +180,46 @@ export class TreeArrayHelpers {
       return [...acc, node];
     }, []);
   };
+
+  static updateNodeProperty = <
+    T extends { id: S; parentId?: S; children?: T[] },
+    S extends string | number = string
+  >(
+    nodes: T[],
+    id: S,
+    property: string,
+    value: any
+  ): T[] => {
+    return nodes.map((node: T) => {
+      if (node.id === id) {
+        const keys = property.split('.');
+        if (keys.length === 1) {
+          return { ...node, [keys[0]]: value };
+        } else {
+          let updatedNode = { ...node };
+          let current: any = updatedNode;
+          for (let i = 0; i < keys.length - 1; i++) {
+            current[keys[i]] = { ...(current[keys[i]] || {}) };
+            current = current[keys[i]];
+          }
+          current[keys[keys.length - 1]] = value;
+          return updatedNode;
+        }
+      }
+      if (node.children) {
+        return {
+          ...node,
+          children: TreeArrayHelpers.updateNodeProperty(
+            node.children as any,
+            id as any,
+            property,
+            value
+          ),
+        };
+      }
+      return node;
+    });
+  };
 }
+
+

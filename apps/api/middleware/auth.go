@@ -115,6 +115,12 @@ func ValidateAgentRefreshToken(db *pgx.Conn, agentID string) (RefreshTokenRespon
 
 func ValidateUserToken(db *pgx.Conn, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Skip auth check for OPTIONS (CORS preflight) requests
+		if r.Method == "OPTIONS" {
+			h.ServeHTTP(w, r)
+			return
+		}
+
 		authHeader := r.Header.Get("Authorization")
 
 		if authHeader == "" {
@@ -167,21 +173,23 @@ func ValidateUserToken(db *pgx.Conn, h http.Handler) http.Handler {
 		userID := user.ID
 
 		var agentID string
-		// check the hitted route is not /agent/init
-		if r.URL.Path != "/api/agent/confirm" {
+		// Route exclusion list (don't require an existing agent to register a new one)
+		isConfirmRoute := strings.Contains(r.URL.Path, "/agent/confirm") || strings.Contains(r.URL.Path, "/agent/init")
 
+		if !isConfirmRoute {
 			err = db.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&agentID)
 			if err != nil {
 				if err == pgx.ErrNoRows {
-					fmt.Println("No agent found for user ID:", userID)
-					http.Error(w, "Unauthorized", http.StatusUnauthorized)
+					// It's okay if no agent is found yet, the user can still use the studio!
+					fmt.Println("⚠️ No active agent record for user ID:", userID)
+				} else {
+					fmt.Println("❌ Database error during agent check:", err)
+					http.Error(w, "Database error", http.StatusInternalServerError)
 					return
 				}
-				fmt.Println("Database error ", err)
-				http.Error(w, "Database error", http.StatusInternalServerError)
-				return
 			}
 		}
+
 
 		ctx := r.Context()
 		ctx = context.WithValue(ctx, ContextKey("userID"), userID)
@@ -196,6 +204,12 @@ func ValidateUserToken(db *pgx.Conn, h http.Handler) http.Handler {
 
 func ValidateAgentToken(db *pgx.Conn, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Skip auth check for OPTIONS (CORS preflight) requests
+		if r.Method == "OPTIONS" {
+			h.ServeHTTP(w, r)
+			return
+		}
+
 		var agentID, token string
 
 		if r.Method == http.MethodGet {

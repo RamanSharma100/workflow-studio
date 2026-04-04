@@ -11,15 +11,12 @@ use std::collections::HashMap;
 use thirtyfour::{WebDriver, DesiredCapabilities, By, FirefoxCapabilities, EdgeCapabilities, ChromeCapabilities, ChromiumLikeCapabilities,Capabilities};
 use tokio::sync::Mutex;
 use tokio::fs::{create_dir_all, File, set_permissions};
-use tokio::process::Command as TokioCommand;
 use tokio::io::AsyncWriteExt;
 use std::os::unix::fs::PermissionsExt;
 use thirtyfour::prelude::ElementQueryable;
-use futures_util::TryFutureExt;
 use crate::types::{OrchestratorError, WorkflowStep};
 
 pub struct WebService {
-    pub driver: Option<WebDriver>,
 }
 
 static SESSIONS: Lazy<Mutex<HashMap<String, WebDriver>>> = Lazy::new(|| Mutex::new(HashMap::new()));
@@ -27,11 +24,10 @@ static SESSIONS: Lazy<Mutex<HashMap<String, WebDriver>>> = Lazy::new(|| Mutex::n
 impl WebService {
     pub fn new() -> Self {
         Self {
-            driver: None,
         }
     }
 
-     fn create_capabilities(
+     fn _create_capabilities(
         &mut self,
         browser: &str,
         headless: bool,
@@ -382,7 +378,8 @@ impl WebService {
             "waitForSelector" => {
                 let selector = step.config.get("selector").and_then(|v| v.as_str())
                     .ok_or(OrchestratorError::Action("Missing selector".into()))?.to_string();
-                let timeout = step.config.get("timeoutMs").and_then(|v| v.as_u64()).unwrap_or(5000);
+                let _timeout = step.config.get("timeoutMs").and_then(|v| v.as_u64()).unwrap_or(5000);
+
                 let mut driver = self.get_or_create_driver(session_key, browser, headless).await?;
                 let result = async {
                     driver.query(By::Css(&selector)).first().await.map_err(|e| OrchestratorError::Action(e.to_string()))?;

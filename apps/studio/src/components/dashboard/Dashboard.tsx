@@ -14,10 +14,7 @@ import { FaPlus } from 'react-icons/fa';
 import useAuth from '@/hooks/useAuth';
 import useAPI from '@/hooks/useAPI';
 import { useQuery } from '@tanstack/react-query';
-import {
-  WorkflowService,
-  type WorkflowData,
-} from '@/services/workflow.service';
+import { WorkflowService } from '@/services/workflow.service';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -41,12 +38,20 @@ const Dashboard = () => {
     isLoading: workflowsLoading,
     isRefetching: workflowsRefetching,
     refetch: refetchWorkflows,
-  } = useQuery<WorkflowData[]>({
+    error: workflowsError,
+  } = useQuery({
     queryKey: ['dashboard-workflows'],
-    queryFn: async () => {
-      return await WorkflowService.getAll(api);
-    },
+    queryFn: async () => await WorkflowService.getAll(api),
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
+    retry: 1,
   });
+
+  // Log error if workflows fail to load
+  if (workflowsError) {
+    console.error('❌ Dashboard workflows error:', workflowsError);
+  }
 
   const handleRefetch = () => {
     refetch();

@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+
 	"net/http"
 	"server/db"
 	"server/middleware"
@@ -86,14 +88,18 @@ func ListWorkflowsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	log.Printf("🔍 ListWorkflowsHandler: userID=%s\n", userID)
+
 	cacheKey := "workflows_" + userID
 
+	/* Temporarily disabling cache to ensure real-time accuracy during development
 	if cachedData, found := utils.AppCache.Get(cacheKey); found {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Cache", "HIT")
 		w.Write(cachedData.([]byte))
 		return
-	}
+	} */
+
 
 	rows, err := db.Conn.Query(context.Background(), `
 		SELECT id, user_id, name, description, data, created_at, updated_at, last_run_at, last_run_status
@@ -125,8 +131,11 @@ func ListWorkflowsHandler(w http.ResponseWriter, r *http.Request) {
 		} else {
 			wf.Data = []interface{}{}
 		}
+		log.Printf("🔍 Found workflow: id=%s, name=%s, user_id=%s\n", wf.ID, wf.Name, wf.UserID)
 		list = append(list, wf)
 	}
+
+	log.Printf("🔍 ListWorkflowsHandler: returning %d workflows\n", len(list))
 
 	data, err := json.Marshal(list)
 	if err != nil {
@@ -299,3 +308,30 @@ func DeleteWorkflowHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func DebugListAllWorkflowsHandler(w http.ResponseWriter, req *http.Request) {
+	if db.Conn == nil {
+		http.Error(w, "DB not connected", http.StatusInternalServerError)
+		return
+	}
+	rows, err := db.Conn.Query(context.Background(), `
+		SELECT id, user_id, name, description FROM workflows
+	`)
+	if err != nil {
+		fmt.Println("❌ Raw DB Debug Query failed:", err)
+		http.Error(w, "Query failed", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	var results []map[string]interface{}
+	for rows.Next() {
+		var id, uid, name string
+		var desc *string
+		rows.Scan(&id, &uid, &name, &desc)
+		results = append(results, map[string]interface{}{"id": id, "user_id": uid, "name": name, "description": desc})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(results)
+}
+

@@ -20,13 +20,21 @@ func TriggerHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// get agentid from context
-	agentID := r.Context().Value(middleware.ContextKey("agentID")).(string)
-
-	if agentID == "" {
-		http.Error(w, "Agent not found with this account", http.StatusBadRequest)
+	// get agentid from context safely
+	agentIDVal := r.Context().Value(middleware.ContextKey("agentID"))
+	if agentIDVal == nil {
+		fmt.Println("❌ No agent ID found in context for this user")
+		http.Error(w, "No active agent found for your account. Please connect your agent first.", http.StatusForbidden)
 		return
 	}
+
+	agentID, ok := agentIDVal.(string)
+	if !ok || agentID == "" {
+		fmt.Println("❌ Invalid agent ID type in context")
+		http.Error(w, "Invalid agent configuration. Please reconnect your agent.", http.StatusForbidden)
+		return
+	}
+
 
 	// check if agent is in the subscribers
 	ch, ok := subscribers[agentID]

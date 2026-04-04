@@ -15,7 +15,11 @@ mod utils;
 struct Args {
     #[arg(long, default_value = "http://localhost:8080")]
     api_url: String,
+
+    #[arg(default_value = ".")]
+    path: String,
 }
+
 
 #[derive(Deserialize)]
 struct Required {
@@ -71,8 +75,11 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                     let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
                     let url = format!("{}/oauth?agent_id={}", api_url, reg.agent_id);
                     println!("==> Please login here: {}", url);
-                    let _ = open::that(&url);
+                    if let Err(_) = open::that(&url) {
+                        println!("⚠️ Could not open browser automatically. Please copy the link above manually.");
+                    }
                     println!("⏳ Waiting for authentication to complete...");
+
                 }
                 if ev.event_type == "registered" || ev.event_type == "logged_in" {
                     let reg: Response = serde_json::from_str(&ev.data)
@@ -132,7 +139,7 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
         .unwrap()
         .build();
 
-    let http_client = reqwest::Client::new();
+    // let _http_client = reqwest::Client::new(); // Unused
 
     let mut stream = client.stream();
 
@@ -140,13 +147,17 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
         match event {
             Ok(SSE::Event(ev)) => {
                 let data = ev.data;
-                if let Ok(reqRes) = serde_json::from_str::<types::RunReq>(&data) {
-                    agent::execute_workflow(axum::Json(reqRes)).await;
+                if let Ok(req_res) = serde_json::from_str::<types::RunReq>(&data) {
+                    let _ = agent::execute_workflow(axum::Json(req_res), &args.api_url, token, agent_id).await;
                 }
+
+
+
                 else {
                     eprintln!("❌ Invalid workflow JSON");
                 }
             }
+
             Ok(_) => {} // Ignore Comment, Retry, etc.
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
