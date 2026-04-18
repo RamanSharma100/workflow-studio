@@ -35,15 +35,15 @@ major_version = 17
 
 [db.pooler]
 enabled = false
-# Port to use for the local connection pooler.
+# Port to use for the local Poolection pooler.
 port = 54329
-# Specifies when a server connection can be reused by other clients.
+# Specifies when a server Poolection can be reused by other clients.
 # Configure one of the supported pooler modes: `transaction`, `session`.
 pool_mode = "transaction"
-# How many server connections to allow per user/database pair.
+# How many server Poolections to allow per user/database pair.
 default_pool_size = 20
-# Maximum number of client connections allowed.
-max_client_conn = 100
+# Maximum number of client Poolections allowed.
+max_client_Pool = 100
 
 # [db.vault]
 # secret_key = "env(SECRET_VALUE)"
@@ -65,11 +65,11 @@ sql_paths = ["./seed.sql"]
 [db.network_restrictions]
 # Enable management of network restrictions.
 enabled = false
-# List of IPv4 CIDR blocks allowed to connect to the database.
-# Defaults to allow all IPv4 connections. Set empty array to block all IPs.
+# List of IPv4 CIDR blocks allowed to Poolect to the database.
+# Defaults to allow all IPv4 Poolections. Set empty array to block all IPs.
 allowed_cidrs = ["0.0.0.0/0"]
-# List of IPv6 CIDR blocks allowed to connect to the database.
-# Defaults to allow all IPv6 connections. Set empty array to block all IPs.
+# List of IPv6 CIDR blocks allowed to Poolect to the database.
+# Defaults to allow all IPv6 Poolections. Set empty array to block all IPs.
 allowed_cidrs_v6 = ["::/0"]
 
 [realtime]
@@ -83,7 +83,7 @@ enabled = true
 enabled = true
 # Port to use for Supabase Studio.
 port = 54323
-# External URL of the API server that frontend connects to.
+# External URL of the API server that frontend Poolects to.
 api_url = "http://127.0.0.1"
 # OpenAI API Key to use for Supabase AI in the Supabase Studio.
 openai_api_key = "env(OPENAI_API_KEY)"

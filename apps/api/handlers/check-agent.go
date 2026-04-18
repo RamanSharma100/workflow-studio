@@ -39,7 +39,7 @@ func InitAgent(w http.ResponseWriter, r *http.Request) {
 	flusher, _ := w.(http.Flusher)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Poolection", "keep-alive")
 
 	println("StreamInit called")
 
@@ -162,7 +162,7 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 
 	var existingAgentID string
 
-	err = db.Conn.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&existingAgentID)
+	err = db.Pool.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&existingAgentID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		fmt.Println("Error checking existing agent:", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
@@ -188,7 +188,7 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = db.Conn.Exec(r.Context(), `
+	_, err = db.Pool.Exec(r.Context(), `
 		INSERT INTO agents (name, user_id, token_hash, expires_at, refresh_token)
 		VALUES ($1, $2, $3, $4, $5)
 	`, agentID, userID, token, time.Unix(tokenExpires, 0), refreshTokenString)
@@ -225,7 +225,7 @@ func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (st
 	}
 
 	var existingAgentToken string
-	err := db.Conn.QueryRow(r.Context(), `SELECT token_hash FROM agents WHERE name = $1 AND revoked = false`, agentID).Scan(&existingAgentToken)
+	err := db.Pool.QueryRow(r.Context(), `SELECT token_hash FROM agents WHERE name = $1 AND revoked = false`, agentID).Scan(&existingAgentToken)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", errors.New("agent not found")
@@ -247,17 +247,17 @@ func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (st
 	token = strings.TrimPrefix(token, "Bearer ")
 	pasedToken, err := jwt.Parse(token, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			return nil, errors.New("unexpected signing method: " + token.Header["alg"].(string))
 		}
 		return []byte(secret), nil
 	})
 
 	var resp middleware.RefreshTokenResponse
 	if err != nil || !pasedToken.Valid {
-		resp, err = middleware.ValidateAgentRefreshToken(db.Conn, agentID)
+		resp, err = middleware.ValidateAgentRefreshToken(db.Pool, agentID)
 		if err != nil {
 			// If refresh token is invalid, then revoke the agent from db
-			_, _ = db.Conn.Exec(r.Context(), `UPDATE agents SET revoked = true WHERE name = $1 and revoked = false`, agentID)
+			_, _ = db.Pool.Exec(r.Context(), `UPDATE agents SET revoked = true WHERE name = $1 and revoked = false`, agentID)
 
 			fmt.Println("Failed to validate refresh token:", err)
 			return "", err

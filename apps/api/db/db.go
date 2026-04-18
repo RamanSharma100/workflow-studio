@@ -6,21 +6,25 @@ import (
 	"os"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var Conn *pgx.Conn
+var Pool *pgxpool.Pool
 
 func Init() {
 	var err error
-	config, err := pgx.ParseConfig(os.Getenv("DATABASE_URL"))
+	config, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Println("Error parsing database URL:", err)
 		return
 	}
-	config.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
-	Conn, err = pgx.ConnectConfig(context.Background(), config)
-	if err != nil {
-		log.Println("DB not connected (maybe you're not using DB):", err)
-		Conn = nil
+	if config.ConnConfig != nil {
+		config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	}
+	Pool, err = pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		log.Println("DB not Poolected (maybe you're not using DB):", err)
+		Pool = nil
+	}
+
 }

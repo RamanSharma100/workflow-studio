@@ -79,7 +79,7 @@ const StudioHome = () => {
                     No workflows created yet
                   </h3>
                   <p className="text-gray-500 dark:text-gray-400 max-w-sm mb-6">
-                    Get started by building your first automation. Connect tools
+                    Get started by building your first automation. Poolect tools
                     and execute dynamic tasks!
                   </p>
                   <Button

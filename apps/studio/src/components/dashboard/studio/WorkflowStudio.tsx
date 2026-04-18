@@ -32,7 +32,7 @@ const WorkflowStudio = () => {
             nodes,
             data.step_id,
             'status',
-            data.status
+            data.status,
           );
           dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });
         }
@@ -41,16 +41,14 @@ const WorkflowStudio = () => {
       }
     };
 
-    sse.addEventListener('connected', (_e) => {
-       console.log("🟢 [Studio SSE] Connected to Go API Status Stream");
+    sse.addEventListener('Poolected', (_e) => {
+      console.log('🟢 [Studio SSE] Poolected to Go API Status Stream');
     });
-
 
     return () => sse.close();
   }, [workflowId, nodes, dispatch]);
 
   const handleAddChild = async (parentId: string) => {
-
     const newStep: WorkflowStep = WorkflowStepSchema.parse({
       id: uuidv4(),
       action: 'none',
@@ -104,7 +102,7 @@ const WorkflowStudio = () => {
       title: `${type.charAt(0).toUpperCase() + type.slice(1)} (${category})`,
       config: {},
       onFail: 'stop',
-      app: category === 'web' ? 'web' : (category === 'os' ? 'os' : 'none'),
+      app: category === 'web' ? 'web' : category === 'os' ? 'os' : 'none',
       position: { x: 0, y: 0 },
       status: 'idle',
       parentId: parentId,
@@ -147,8 +145,6 @@ const WorkflowStudio = () => {
       ))}
     </div>
   );
-
-
 };
 
 export default WorkflowStudio;

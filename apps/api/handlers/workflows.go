@@ -60,7 +60,7 @@ func CreateWorkflowHandler(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt:   time.Time{}, // DB assigns
 	}
 
-	err := db.Conn.QueryRow(context.Background(), `
+	err := db.Pool.QueryRow(context.Background(), `
 		INSERT INTO workflows (name, description, user_id, data)
 		VALUES ($1, $2, $3, $4)
 		RETURNING id, created_at, updated_at, last_run_at, last_run_status
@@ -101,7 +101,7 @@ func ListWorkflowsHandler(w http.ResponseWriter, r *http.Request) {
 	} */
 
 
-	rows, err := db.Conn.Query(context.Background(), `
+	rows, err := db.Pool.Query(context.Background(), `
 		SELECT id, user_id, name, description, data, created_at, updated_at, last_run_at, last_run_status
 		FROM workflows
 		WHERE user_id = $1
@@ -174,7 +174,7 @@ func GetWorkflowHandler(w http.ResponseWriter, r *http.Request) {
 	var description *string
 	var wfData []interface{}
 
-	err := db.Conn.QueryRow(context.Background(), `
+	err := db.Pool.QueryRow(context.Background(), `
 		SELECT id, user_id, name, description, data, created_at, updated_at, last_run_at, last_run_status
 		FROM workflows
 		WHERE id = $1 AND user_id = $2
@@ -251,7 +251,7 @@ func UpdateWorkflowHandler(w http.ResponseWriter, r *http.Request) {
 		RETURNING id, user_id, name, description, data, created_at, updated_at, last_run_at, last_run_status
 	`
 
-	err := db.Conn.QueryRow(context.Background(), query,
+	err := db.Pool.QueryRow(context.Background(), query,
 		payload.Name, payload.Description, payload.Data, payload.LastRunStatus, workflowID, userID).
 		Scan(&wf.ID, &wf.UserID, &wf.Name, &description, &wfData, &wf.CreatedAt, &wf.UpdatedAt, &wf.LastRunAt, &wf.LastRunStatus)
 
@@ -292,7 +292,7 @@ func DeleteWorkflowHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	workflowID := vars["id"]
 
-	ct, err := db.Conn.Exec(context.Background(), `
+	ct, err := db.Pool.Exec(context.Background(), `
 		DELETE FROM workflows WHERE id = $1 AND user_id = $2
 	`, workflowID, userID)
 
@@ -310,11 +310,11 @@ func DeleteWorkflowHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func DebugListAllWorkflowsHandler(w http.ResponseWriter, req *http.Request) {
-	if db.Conn == nil {
-		http.Error(w, "DB not connected", http.StatusInternalServerError)
+	if db.Pool == nil {
+		http.Error(w, "DB not Poolected", http.StatusInternalServerError)
 		return
 	}
-	rows, err := db.Conn.Query(context.Background(), `
+	rows, err := db.Pool.Query(context.Background(), `
 		SELECT id, user_id, name, description FROM workflows
 	`)
 	if err != nil {

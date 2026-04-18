@@ -98,18 +98,18 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                 // If we get an EOF and we were waiting for authentication, retry with the agent_id
                 if err.to_string().contains("eof") || err.to_string().contains("EOF") {
                     if waiting_for_auth && current_agent_id.is_some() {
-                        println!("🔄 Connection closed during auth, retrying with agent_id...");
+                        println!("🔄 Poolection closed during auth, retrying with agent_id...");
                         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                         return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref(), token)).await;
                     } else {
-                        println!("🔄 Connection closed, retrying...");
+                        println!("🔄 Poolection closed, retrying...");
                         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                         return Box::pin(fetch_from_api(api_url, agent_id, token)).await;
                     }
                 }
                 // For other errors, wait and retry
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                println!("🔄 Reconnecting to SSE...");
+                println!("🔄 ReConnecting to SSE...");
                 return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref().or(agent_id), token)).await;
             },
             _ => continue,
@@ -128,7 +128,7 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
     }
 }
 
-async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
+async fn Poolect_to_sse(agent_id: &str, token: &str, args: &Args) {
     let stream_url = format!("{}/api/agent/stream?agent_id={}", args.api_url, agent_id);
 
     println!("🔌 Connecting to: {}", stream_url);
@@ -162,7 +162,7 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                println!("🔄 Reconnecting to SSE...");
+                println!("🔄 ReConnecting to SSE...");
                 // check if 401
                 if err.to_string().contains("401 Unauthorized") {
                     println!("⚠️ Unauthorized, fetching new token...");
@@ -172,8 +172,8 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
                                 eprintln!("❌ Failed to fetch new token, exiting...");
                                 return;
                             }
-                            println!("🔑 New token fetched, reconnecting...");
-                            Box::pin(connect_to_sse(&new_agent_id, &new_token, args)).await;
+                            println!("🔑 New token fetched, reConnecting...");
+                            Box::pin(Poolect_to_sse(&new_agent_id, &new_token, args)).await;
                         },
                         Err(e) => {
                             eprintln!("❌ Error fetching new token: {}, exiting...", e);
@@ -181,7 +181,7 @@ async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
                         }
                     }
                 } else {
-                    Box::pin(connect_to_sse(agent_id, token, args)).await;
+                    Box::pin(Poolect_to_sse(agent_id, token, args)).await;
                 }
             }
         }
@@ -220,6 +220,6 @@ async fn main() {
         }
     };
 
-    connect_to_sse(&agent_id, &token, &args).await;
+    Poolect_to_sse(&agent_id, &token, &args).await;
 
 }

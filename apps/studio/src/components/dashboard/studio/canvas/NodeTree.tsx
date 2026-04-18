@@ -44,23 +44,25 @@ export const NodeTree = ({
   return (
     <div className="relative flex flex-col items-center">
       {/* Node Container & Drop Zone */}
-      <div 
+      <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={clsx(
-          "flex items-center gap-4 group relative p-4 rounded-3xl transition-all duration-300",
-          isDragOver ? "bg-primary-50/50 dark:bg-primary-900/20 scale-[1.02] ring-2 ring-primary-500/50 ring-dashed" : "bg-transparent"
-        )}
-      >
+          'flex items-center gap-4 group relative p-4 rounded-3xl transition-all duration-300',
+          isDragOver
+            ? 'bg-primary-50/50 dark:bg-primary-900/20 scale-[1.02] ring-2 ring-primary-500/50 ring-dashed'
+            : 'bg-transparent',
+        )}>
         <Node {...node} />
-        
+
         {/* Action Buttons Layer */}
         {!isEnd && (
-          <div className={clsx(
-            "flex flex-col gap-2 transition-all duration-300 opacity-0 group-hover:opacity-100",
-            "absolute -right-12 top-1/2 -translate-y-1/2"
-          )}>
+          <div
+            className={clsx(
+              'flex flex-col gap-2 transition-all duration-300 opacity-0 group-hover:opacity-100',
+              'absolute -right-12 top-1/2 -translate-y-1/2',
+            )}>
             {!isEnd && (
               <Button
                 variant="primary"
@@ -90,7 +92,7 @@ export const NodeTree = ({
         )}
       </div>
 
-      {/* Children & Connection Line */}
+      {/* Children & Poolection Line */}
       <div className="flex flex-col items-center w-full">
         {node.children && node.children.length > 0 ? (
           <div className="flex flex-col items-center mt-4 w-full">
@@ -116,5 +118,3 @@ export const NodeTree = ({
     </div>
   );
 };
-
-

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"server/config"
 	"server/db"
 	"server/handlers"
 	"server/middleware"
@@ -17,24 +18,26 @@ func main() {
 	_ = godotenv.Load()
 	db.Init()
 
+	err := config.InitJWKS()
+	if err != nil {
+		log.Fatal("Failed to init JWKS:", err)
+	}
+
 	r := mux.NewRouter()
 
 	api := r.PathPrefix("/api").Subrouter()
 
 	protected_agent := api.PathPrefix("/agent").Subrouter()
-	protected_agent.Use(func(h http.Handler) http.Handler {
-		return middleware.ValidateAgentToken(db.Conn, h)
-	})
+	protected_agent.Use(middleware.ValidateAgentToken(db.Pool))
 	protected_agent.HandleFunc("/stream", handlers.StreamHandler).Methods(http.MethodGet)
 
 	protected_main := api.PathPrefix("").Subrouter()
-	protected_main.Use(func(next http.Handler) http.Handler {
-		return middleware.ValidateUserToken(db.Conn, next)
-	})
+	protected_main.Use(middleware.ValidateUserToken(db.Pool))
+	protected_main.Use(middleware.AttachAgentContext(db.Pool))
 
 	protected_main.HandleFunc("/agent/trigger", handlers.TriggerHandler).Methods(http.MethodPost)
 	protected_main.HandleFunc("/agent/confirm", handlers.ConfirmAgent).Methods(http.MethodPost)
-	
+
 	// Workflow API Endpoints
 	protected_main.HandleFunc("/workflows", handlers.CreateWorkflowHandler).Methods(http.MethodPost)
 	protected_main.HandleFunc("/workflows", handlers.ListWorkflowsHandler).Methods(http.MethodGet)
@@ -44,7 +47,7 @@ func main() {
 
 	api.HandleFunc("/agent/init", handlers.InitAgent).Methods(http.MethodGet)
 	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)
-	api.Handle("/workflow/status", middleware.ValidateAgentToken(db.Conn, http.HandlerFunc(handlers.WorkflowStatusHandler))).Methods(http.MethodPost)
+	api.Handle("/workflow/status", middleware.ValidateAgentToken(db.Pool)(http.HandlerFunc(handlers.WorkflowStatusHandler))).Methods(http.MethodPost)
 	api.HandleFunc("/studio/stream", handlers.StudioStreamHandler).Methods(http.MethodGet)
 
 	// TODO: AI Assistant and MCP Routes
@@ -74,18 +77,18 @@ func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Get the origin from the request
 		origin := r.Header.Get("Origin")
-		
+
 		// Set CORS headers
 		if origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 		} else {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 		}
-		
+
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS, HEAD")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, apikey, Accept, Origin")
 		w.Header().Set("Access-Control-Max-Age", "3600")
-		
+
 		// Handle preflight OPTIONS request
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)
@@ -95,4 +98,3 @@ func corsMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-

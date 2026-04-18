@@ -31,18 +31,18 @@ func WorkflowStatusHandler(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Printf("STATUS [%s] Step %s: %s\n", status.WorkflowID, status.StepID, status.Status)
 
-	// Broadcast to all connected Studio clients
+	// Broadcast to all Poolected Studio clients
 	msg, _ := json.Marshal(status)
 	BroadcastToStudio(string(msg))
 
 	w.Write([]byte("Status received and broadcasted"))
 }
 
-// StudioStreamHandler handles SSE connections from the Web Client
+// StudioStreamHandler handles SSE Poolections from the Web Client
 func StudioStreamHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Poolection", "keep-alive")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	flusher, ok := w.(http.Flusher)
@@ -65,7 +65,7 @@ func StudioStreamHandler(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// Send initial ping
-	fmt.Fprintf(w, "event: connected\ndata: \"Ready\"\n\n")
+	fmt.Fprintf(w, "event: Poolected\ndata: \"Ready\"\n\n")
 	flusher.Flush()
 
 	ctx := r.Context()
@@ -83,7 +83,7 @@ func StudioStreamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// BroadcastToStudio sends a message to all active Studio connections
+// BroadcastToStudio sends a message to all active Studio Poolections
 func BroadcastToStudio(message string) {
 	studioMu.Lock()
 	defer studioMu.Unlock()

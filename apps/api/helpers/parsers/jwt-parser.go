@@ -1,0 +1,68 @@
+package parsers
+
+import (
+	"errors"
+	"server/config"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func ParseUserJWT(tokenString string) (string, error) {
+	token, err := jwt.Parse(tokenString, config.KeyFunc)
+
+	if err != nil || !token.Valid {
+		return "", errors.New("invalid token")
+	}
+
+	if token.Method.Alg() != jwt.SigningMethodES256.Alg() {
+		return "", errors.New("invalid signing method")
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", errors.New("invalid claims")
+	}
+
+	exp, ok := claims["exp"].(float64)
+	if !ok || time.Now().Unix() > int64(exp) {
+		return "", errors.New("token expired")
+	}
+
+	sub, ok := claims["sub"].(string)
+	if !ok || sub == "" {
+		return "", errors.New("invalid sub")
+	}
+
+	return sub, nil
+}
+
+func ParseAgentJWT(tokenString string, agentJWTSecret []byte) (string, error) {
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, errors.New("invalid signing method")
+		}
+		return agentJWTSecret, nil
+	})
+
+	if err != nil || !token.Valid {
+		return "", errors.New("invalid token")
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", errors.New("invalid claims")
+	}
+
+	exp, ok := claims["exp"].(float64)
+	if !ok || time.Now().Unix() > int64(exp) {
+		return "", errors.New("token expired")
+	}
+
+	agentID, ok := claims["agent_id"].(string)
+	if !ok {
+		return "", errors.New("invalid agent_id")
+	}
+
+	return agentID, nil
+}

@@ -1,0 +1,5 @@
+Level 2 improvements:
+Redis cache for agents
+RBAC (role claim)
+request tracing (request-id middleware)
+rate limiting per user

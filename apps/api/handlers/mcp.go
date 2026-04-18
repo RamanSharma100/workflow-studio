@@ -114,7 +114,7 @@ func MCPSSEHandler(w http.ResponseWriter, r *http.Request) {
 	// Simple placeholder for SSE transport if needed by MCP clients (Cursor/Claude)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Poolection", "keep-alive")
 	w.WriteHeader(http.StatusOK)
 	
 	// Just a keep-alive comment
