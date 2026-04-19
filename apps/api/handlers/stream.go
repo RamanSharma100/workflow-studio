@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"net/http"
 	"server/middleware"
+	"server/registeries"
 )
 
 var subscribers = make(map[string]chan string)
+
+var agentRegistery = registeries.NewAgentRegistry()
 
 func StreamHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -20,7 +23,7 @@ func StreamHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Poolection", "keep-alive")
+	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Headers", "Cache-Control")
 
@@ -31,24 +34,24 @@ func StreamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ch := make(chan string, 10)
-	subscribers[agentID] = ch
+	agentRegistery.Add(agentID, ch)
 
 	defer func() {
-		delete(subscribers, agentID)
-		close(ch)
+		fmt.Println("Subscriber disconnected:", agentID)
+		agentRegistery.Remove(agentID)
 	}()
 
 	// check if context is having refresh token
 	refreshToken := r.Context().Value(middleware.ContextKey("refreshToken"))
 	isResponseServed := r.Context().Value(middleware.ContextKey("isResponseServed"))
+	accessToken := r.Context().Value(middleware.ContextKey("accessToken"))
 
-	tokenSent := false
-
-	if refreshToken != nil && isResponseServed != true && !tokenSent {
-		accessToken := r.Context().Value(middleware.ContextKey("accessToken"))
-
-		// send refresh token  with access token to client
-		fmt.Fprintf(w, "event: token_refreshed\ndata: {\"refreshToken\": \"%s\", \"accessToken\": \"%s\"}\n\n", refreshToken, accessToken)
+	if refreshToken != nil && isResponseServed != true {
+		fmt.Fprintf(w,
+			"event: token_refreshed\ndata: {\"refreshToken\": \"%v\", \"accessToken\": \"%v\"}\n\n",
+			refreshToken,
+			accessToken,
+		)
 		flusher.Flush()
 	}
 
@@ -69,13 +72,15 @@ func StreamHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func SendToAgent(agentID string, message string) bool {
-	if ch, exists := subscribers[agentID]; exists {
-		select {
-		case ch <- message:
-			return true
-		default:
-			return false
-		}
+	ch, exists := agentRegistery.Get(agentID)
+	if !exists {
+		return false
 	}
-	return false
+
+	select {
+	case ch <- message:
+		return true
+	default:
+		return false
+	}
 }
