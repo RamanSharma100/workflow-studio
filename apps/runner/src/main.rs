@@ -10,6 +10,9 @@ mod types;
 mod services;
 mod config;
 mod utils;
+mod security;
+mod traits;
+mod executors;
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -128,7 +131,7 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
     }
 }
 
-async fn Poolect_to_sse(agent_id: &str, token: &str, args: &Args) {
+async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
     let stream_url = format!("{}/api/agent/stream?agent_id={}", args.api_url, agent_id);
 
     println!("🔌 Connecting to: {}", stream_url);
@@ -173,7 +176,7 @@ async fn Poolect_to_sse(agent_id: &str, token: &str, args: &Args) {
                                 return;
                             }
                             println!("🔑 New token fetched, reConnecting...");
-                            Box::pin(Poolect_to_sse(&new_agent_id, &new_token, args)).await;
+                            Box::pin(connect_to_sse(&new_agent_id, &new_token, args)).await;
                         },
                         Err(e) => {
                             eprintln!("❌ Error fetching new token: {}, exiting...", e);
@@ -181,7 +184,7 @@ async fn Poolect_to_sse(agent_id: &str, token: &str, args: &Args) {
                         }
                     }
                 } else {
-                    Box::pin(Poolect_to_sse(agent_id, token, args)).await;
+                    Box::pin(connect_to_sse(agent_id, token, args)).await;
                 }
             }
         }
@@ -220,6 +223,6 @@ async fn main() {
         }
     };
 
-    Poolect_to_sse(&agent_id, &token, &args).await;
+    connect_to_sse(&agent_id, &token, &args).await;
 
 }

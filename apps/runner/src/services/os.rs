@@ -1,5 +1,5 @@
-// use crate::utils::os::OsType;
-
+use crate::security::guard::Guard;
+use crate::traits::executor_trait::CommandExecutor;
 use crate::types::{WorkflowStep, OrchestratorError};
 
 use tokio::time::sleep;
@@ -8,14 +8,18 @@ use std::process::Command;
 use serde_json::{json, Value};
 use enigo::{Enigo, Settings, Mouse, Button, Keyboard, Coordinate, InputResult,Direction};
 
-pub struct OSService {
+pub struct OSService<E: CommandExecutor> {
     pub enigo: Enigo,
+    guard: Guard,
+    pub executor: E,
 }
 
-impl OSService {
-    pub fn new() -> Self {
+impl<E: CommandExecutor> OSService<E> {
+    pub fn new(executor: E) -> Self {
         OSService {
             enigo: Enigo::new(&Settings::default()).expect("Failed to create Enigo"),
+            guard: Guard::new(),
+            executor,
         }
     }
 
@@ -54,16 +58,29 @@ impl OSService {
     }
 
     async fn open(&mut self, step: &WorkflowStep) -> Result<Value, OrchestratorError> {
-        let app = step.config.get("app").and_then(|v| v.as_str()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing app field".into()))?;
-        let args: Vec<String> = step.config.get("args").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.into())).collect()).unwrap_or_default();
-        let status = Command::new(app)
-            .args(&args)
-            .status()
-            .map_err(|e| OrchestratorError::Service(e.to_string()))?;
-        if status.success() {
-            Ok(json!({"ok": true}))
+        let app = step.config.get("app")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| OrchestratorError::InvalidConfig("Missing app field".into()))?;
+
+        let raw_args: Vec<String> = step.config.get("args")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+            .unwrap_or_default();
+
+        self.guard.validate_app(app)
+            .map_err(|e| OrchestratorError::Service(e))?;
+
+       let args = self.guard
+    .validate_args(app, &raw_args)
+    .map_err(|e| OrchestratorError::Service(e))?;
+
+       let success = self.executor.execute(app, &args)
+        .map_err(|e| OrchestratorError::Service(e))?;
+
+        if success {
+            Ok(json!({ "ok": true }))
         } else {
-            Err(OrchestratorError::Service("Failed to open application".into()))
+            Err(OrchestratorError::Service("execution failed".into()))
         }
     }
 }

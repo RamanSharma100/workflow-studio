@@ -1,5 +1,6 @@
 use crate::services::{OSService, WebService};
 use crate::types::{RunReq, RunRes, OrchestratorError};
+use crate::executors::RealExecutor;
 
 use axum::{Json};
 use serde_json::{Value, json};
@@ -7,7 +8,7 @@ use serde_json::{Value, json};
 pub async fn execute_workflow(Json(req): Json<RunReq>, api_url: &str, token: &str, agent_id: &str) -> Json<RunRes> {
      let mut logs = vec![];
      let mut web_service = WebService::new();
-     let mut os_service = OSService::new();
+     let mut os_service = OSService::new(RealExecutor);
 
      let workflow_id = req.workflow.id.clone();
      eprintln!("Starting workflow execution for ID: {}...", workflow_id);

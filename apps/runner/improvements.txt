@@ -1,0 +1,3 @@
+Absolute binary paths (/usr/bin/ls)
+limit CPU/memory per workflow
+sandbox execution (real isolation)
