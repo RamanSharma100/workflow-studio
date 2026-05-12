@@ -19,17 +19,19 @@ import useWorkflow from '@/hooks/useWorkflow';
 import { DragandDropService } from '@/services/dnd.service';
 import { WorkflowService } from '@/services/workflow.service';
 
-
 type NodeProps = WorkflowStep;
 
 const getDomainIcon = (domain: string, title?: string, status?: string) => {
-  if (status === 'running') return <FaCircleNotch className="text-primary-500 animate-spin" />;
-  if (status === 'completed') return <FaCheckCircle className="text-green-500" />;
-  if (status === 'failed') return <FaExclamationCircle className="text-red-500" />;
+  if (status === 'running')
+    return <FaCircleNotch className="text-primary-500 animate-spin" />;
+  if (status === 'completed')
+    return <FaCheckCircle className="text-green-500" />;
+  if (status === 'failed')
+    return <FaExclamationCircle className="text-red-500" />;
 
   if (title === 'Start') return <FaPlay className="text-green-500" />;
   if (title === 'End') return <FaStop className="text-red-500" />;
-  
+
   switch (domain) {
     case 'web':
       return <FaGlobe className="text-blue-500" />;
@@ -53,7 +55,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
     },
     dispatch,
   } = useWorkflow();
-  
+
   const isSelected = selectedStepId === id;
   const isTerminal = domain === 'terminal';
 
@@ -65,7 +67,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
     if (isTerminal && title === 'End') {
       return toast.error('Cannot add step after the end node');
     }
-    
+
     const [action, domain] = data.split('_');
     if (!action || !domain) return;
 
@@ -80,14 +82,14 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
         action: action as any,
         domain: domain as any,
         config: {},
-        browser: domain === 'web' ? { name: 'chrome', headless: true } : undefined,
+        browser:
+          domain === 'web' ? { name: 'chrome', headless: true } : undefined,
         onFail: 'stop',
         app: appValue,
         status: 'idle',
-
         position: {
-          x: event.clientX,
-          y: event.clientY,
+          x: 0,
+          y: 0,
         },
         title: `${action.charAt(0).toUpperCase() + action.slice(1)} (${domain})`,
         children: [],
@@ -102,11 +104,10 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
     }
   };
 
-
   const toggleSelect = (event: React.MouseEvent) => {
     event.stopPropagation();
     if (isTerminal) return;
-    
+
     dispatch({
       type: 'SET_SELECTED_STEP',
       payload: isSelected ? null : id,
@@ -122,53 +123,67 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
       onDragLeave={nodeDndService.handleDragLeave}
       data-node
       className={clsx(
-        'group relative flex flex-col min-w-[220px] p-4 rounded-2xl transition-all duration-500 cursor-pointer overflow-hidden',
-        'border border-gray-200/50 dark:border-gray-800/50 select-none active:scale-[0.98]',
-        // Status logic
-        status === 'running' 
-          ? 'bg-primary-50/10 dark:bg-primary-900/10 border-primary-500 shadow-[0_0_15px_rgba(59,130,246,0.3)] ring-1 ring-primary-500 animate-pulse'
-          : status === 'completed'
-            ? 'bg-green-50/10 dark:bg-green-900/10 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.2)]'
-            : status === 'failed'
-              ? 'bg-red-50/10 dark:bg-red-900/10 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.2)]'
-              : isSelected
-                ? 'bg-white dark:bg-gray-800 border-primary-500/50 shadow-xl ring-2 ring-primary-500/10'
-                : 'bg-white/70 dark:bg-gray-900/70 border-transparent hover:border-gray-300 dark:hover:border-gray-700 shadow-sm hover:shadow-lg backdrop-blur-xl'
-      )}>
-      
-      {/* Background patterns */}
-      <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05] pointer-events-none bg-[radial-gradient(circle_at_center,theme(colors.primary.500)_1px,transparent_1px)] bg-[length:12px_12px]" />
+        'group relative flex flex-col min-w-[260px] px-5 py-4 rounded-3xl transition-all duration-500 cursor-pointer overflow-hidden',
+        'border select-none active:scale-[0.98]',
+        'backdrop-blur-2xl',
 
+        status === 'running'
+          ? 'bg-primary-500/10 border-primary-500 shadow-[0_0_40px_rgba(59,130,246,0.35)] ring-1 ring-primary-500'
+          : status === 'completed'
+            ? 'bg-green-500/10 border-green-500 shadow-[0_0_30px_rgba(34,197,94,0.25)]'
+            : status === 'failed'
+              ? 'bg-red-500/10 border-red-500 shadow-[0_0_30px_rgba(239,68,68,0.25)]'
+              : isSelected
+                ? 'bg-white/6 border-primary-500/50 shadow-[0_0_25px_rgba(59,130,246,0.15)]'
+                : 'bg-white/3 border-white/10 hover:border-white/20 hover:bg-white/5',
+      )}>
+      {/* Background patterns */}
+      <div className="absolute inset-0 opacity-[0.04] pointer-events-none bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.7)_1px,transparent_1px)] bg-[length:18px_18px]" />
       <div className="flex items-center gap-4 relative z-10">
-        <div className={clsx(
-          'p-3 rounded-xl transition-all duration-300 shadow-inner',
-          status === 'running' ? 'bg-primary-100 dark:bg-primary-800 animate-spin-slow' :
-          status === 'completed' ? 'bg-green-100 dark:bg-green-800' :
-          status === 'failed' ? 'bg-red-100 dark:bg-red-800' :
-          isSelected ? 'bg-primary-50 dark:bg-primary-900/30' : 'bg-gray-100/50 dark:bg-gray-800/50'
-        )}>
+        <div
+          className={clsx(
+            'p-3 rounded-xl transition-all duration-300 shadow-inner',
+            status === 'running'
+              ? 'bg-primary-100 dark:bg-primary-800 animate-spin-slow'
+              : status === 'completed'
+                ? 'bg-green-100 dark:bg-green-800'
+                : status === 'failed'
+                  ? 'bg-red-100 dark:bg-red-800'
+                  : isSelected
+                    ? 'bg-primary-50 dark:bg-primary-900/30'
+                    : 'bg-gray-100/50 dark:bg-gray-800/50',
+          )}>
           {getDomainIcon(domain, title, status)}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 overflow-hidden">
-             <h3 className={clsx(
-              'font-bold truncate text-sm sm:text-base tracking-tight transition-colors',
-              status === 'running' ? 'text-primary-600 dark:text-primary-400' :
-              status === 'completed' ? 'text-green-600 dark:text-green-400' :
-              status === 'failed' ? 'text-red-600 dark:text-red-400' :
-              isSelected ? 'text-primary-600 dark:text-primary-400' : 'text-gray-800 dark:text-gray-100'
-            )}>
+            <h3
+              className={clsx(
+                'font-bold truncate text-sm sm:text-base tracking-tight transition-colors',
+                status === 'running'
+                  ? 'text-primary-600 dark:text-primary-400'
+                  : status === 'completed'
+                    ? 'text-green-600 dark:text-green-400'
+                    : status === 'failed'
+                      ? 'text-red-600 dark:text-red-400'
+                      : isSelected
+                        ? 'text-primary-600 dark:text-primary-400'
+                        : 'text-gray-800 dark:text-gray-100',
+              )}>
               {title}
             </h3>
             {status !== 'idle' && (
-               <span className={clsx(
-                "text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full border leading-none transition-all",
-                status === 'running' ? "bg-primary-500/10 border-primary-500 text-primary-500 animate-pulse" :
-                status === 'completed' ? "bg-green-500/10 border-green-500 text-green-500" :
-                "bg-red-500/10 border-red-500 text-red-500"
-               )}>
+              <span
+                className={clsx(
+                  'text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full border leading-none transition-all',
+                  status === 'running'
+                    ? 'bg-primary-500/10 border-primary-500 text-primary-500 animate-pulse'
+                    : status === 'completed'
+                      ? 'bg-green-500/10 border-green-500 text-green-500'
+                      : 'bg-red-500/10 border-red-500 text-red-500',
+                )}>
                 {status}
-               </span>
+              </span>
             )}
           </div>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold uppercase tracking-[0.1em] mt-0.5 leading-none">
@@ -176,14 +191,12 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
           </p>
         </div>
       </div>
-      
+
       {isSelected && (
         <div className="absolute right-0 top-0 w-1.5 h-full bg-primary-500 pointer-events-none" />
       )}
     </div>
   );
-
 };
 
 export default Node;
-

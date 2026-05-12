@@ -1,9 +1,11 @@
 import { FaPlus, FaTrash } from 'react-icons/fa';
-import { Button } from '../../../../shared';
-import type { WorkflowStep } from '../../../../models/workflow';
-import Node from './Node';
-import clsx from 'clsx';
 import { useState } from 'react';
+import clsx from 'clsx';
+
+// import { Button } from '../../../../shared';
+import type { WorkflowStep } from '../../../../models/workflow';
+
+import Node from './Node';
 
 export const NodeTree = ({
   node,
@@ -17,104 +19,142 @@ export const NodeTree = ({
   onDropOnNode: (id: string, data: string) => void;
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
+
   const isTerminal = node.domain === 'terminal';
   const isEnd = node.title === 'End';
+  const hasChildren = node.children && node.children.length > 0;
+  const isMultiChild = hasChildren && node.children.length > 1;
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    if (isEnd) return; // Cannot drop on End node
+    if (isEnd) return;
     setIsDragOver(true);
   };
 
-  const handleDragLeave = () => {
-    setIsDragOver(false);
-  };
+  const handleDragLeave = () => setIsDragOver(false);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
     if (isEnd) return;
-
     const data = e.dataTransfer.getData('text/plain');
-    if (data) {
-      onDropOnNode(node.id, data);
-    }
+    if (data) onDropOnNode(node.id, data);
   };
 
   return (
     <div className="relative flex flex-col items-center">
-      {/* Node Container & Drop Zone */}
+      {/* group scoped to node-wrap so hover only fires on this card */}
       <div
+        className="group relative"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        className={clsx(
-          'flex items-center gap-4 group relative p-4 rounded-3xl transition-all duration-300',
-          isDragOver
-            ? 'bg-primary-50/50 dark:bg-primary-900/20 scale-[1.02] ring-2 ring-primary-500/50 ring-dashed'
-            : 'bg-transparent',
-        )}>
-        <Node {...node} />
+        onDrop={handleDrop}>
+        <div
+          className={clsx(
+            'relative flex items-center justify-center rounded-2xl transition-all duration-200',
+            isDragOver
+              ? 'scale-[1.03] bg-violet-50 ring-2 ring-violet-400/50'
+              : 'bg-transparent',
+          )}>
+          <div className="relative z-10 p-3">
+            <Node {...node} />
+          </div>
 
-        {/* Action Buttons Layer */}
-        {!isEnd && (
-          <div
-            className={clsx(
-              'flex flex-col gap-2 transition-all duration-300 opacity-0 group-hover:opacity-100',
-              'absolute -right-12 top-1/2 -translate-y-1/2',
-            )}>
-            {!isEnd && (
-              <Button
-                variant="primary"
-                className="!p-2 rounded-full shadow-lg hover:scale-110 transition-transform"
+          {/* FLOATING ACTIONS */}
+          {!isEnd && (
+            <div
+              className={clsx(
+                'absolute -right-14 top-1/2 -translate-y-1/2',
+                'flex flex-col gap-2',
+                'opacity-0 translate-x-2',
+                'group-hover:opacity-100 group-hover:translate-x-0',
+                'transition-all duration-200',
+              )}>
+              <button
+                className={clsx(
+                  'w-9 h-9 rounded-xl flex items-center justify-center',
+                  'bg-violet-600 hover:bg-violet-500 text-white',
+                  'shadow-md hover:scale-110 active:scale-95',
+                  'transition-all duration-200',
+                )}
                 onClick={() => onAddChild(node.id)}
                 title="Add Step">
                 <FaPlus className="w-3 h-3" />
-              </Button>
-            )}
-            {!isTerminal && (
-              <Button
-                variant="danger"
-                className="!p-2 rounded-full shadow-lg hover:scale-110 transition-transform bg-red-500 hover:bg-red-600 border-none"
-                onClick={() => onDeleteChild(node.id)}
-                title="Delete Step">
-                <FaTrash className="w-3 h-3 text-white" />
-              </Button>
-            )}
-          </div>
-        )}
+              </button>
 
-        {/* Drop Indicator Label */}
-        {isDragOver && (
-          <div className="absolute -top-8 left-1/2 -translate-x-1/2 px-3 py-1 bg-primary-500 text-white text-[10px] font-black uppercase tracking-[0.2em] rounded-full shadow-xl animate-bounce">
-            Add Step Here
-          </div>
-        )}
-      </div>
-
-      {/* Children & Poolection Line */}
-      <div className="flex flex-col items-center w-full">
-        {node.children && node.children.length > 0 ? (
-          <div className="flex flex-col items-center mt-4 w-full">
-            <div className="w-0.5 h-12 bg-gradient-to-b from-gray-300 to-primary-200 dark:from-gray-700 dark:to-primary-900/50 mb-0" />
-            <div className="flex flex-col gap-8 w-full items-center">
-              {node.children.map((child) => (
-                <NodeTree
-                  key={child.id}
-                  node={child}
-                  onAddChild={onAddChild}
-                  onDeleteChild={onDeleteChild}
-                  onDropOnNode={onDropOnNode}
-                />
-              ))}
+              {!isTerminal && (
+                <button
+                  className={clsx(
+                    'w-9 h-9 rounded-xl flex items-center justify-center',
+                    'bg-red-500 hover:bg-red-400 text-white',
+                    'shadow-md hover:scale-110 active:scale-95',
+                    'transition-all duration-200',
+                  )}
+                  onClick={() => onDeleteChild(node.id)}
+                  title="Delete Step">
+                  <FaTrash className="w-3 h-3" />
+                </button>
+              )}
             </div>
-          </div>
-        ) : (
-          !isEnd && (
-            <div className="w-0.5 h-12 bg-dashed border-l-2 border-gray-200 dark:border-gray-800 my-2 opacity-50" />
-          )
-        )}
+          )}
+
+          {isDragOver && (
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-violet-600 text-white text-[10px] font-bold uppercase tracking-widest whitespace-nowrap shadow-lg">
+              Drop here
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* CHILDREN */}
+      {hasChildren ? (
+        <div className="flex flex-col items-center w-full">
+          <ConnectionLine />
+
+          {isMultiChild ? (
+            <div className="flex flex-col items-center w-full">
+              <div className="relative flex items-start justify-center w-full">
+                {/* Horizontal bridge */}
+                <div
+                  className="absolute top-0 h-px bg-gray-300"
+                  style={{
+                    left: `calc(50% - ${(node.children.length - 1) * 80}px)`,
+                    width: `${(node.children.length - 1) * 160}px`,
+                  }}
+                />
+                <div className="flex flex-row gap-20 items-start">
+                  {node.children.map((child: WorkflowStep) => (
+                    <div key={child.id} className="flex flex-col items-center">
+                      <div className="w-px h-8 bg-gray-300" />
+                      <NodeTree
+                        node={child}
+                        onAddChild={onAddChild}
+                        onDeleteChild={onDeleteChild}
+                        onDropOnNode={onDropOnNode}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <NodeTree
+              node={node.children[0]}
+              onAddChild={onAddChild}
+              onDeleteChild={onDeleteChild}
+              onDropOnNode={onDropOnNode}
+            />
+          )}
+        </div>
+      ) : (
+        !isEnd && <DashedTail />
+      )}
     </div>
   );
 };
+
+const ConnectionLine = () => <div className="w-px h-14 bg-gray-300" />;
+
+const DashedTail = () => (
+  <div className="w-px h-12 border-l border-dashed border-gray-300" />
+);

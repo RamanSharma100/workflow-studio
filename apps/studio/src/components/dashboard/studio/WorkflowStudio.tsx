@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 
 import { NodeTree } from './canvas/NodeTree';
+
 import useWorkflow from '@/hooks/useWorkflow';
 import { WorkflowService } from '@/services/workflow.service';
 import { TreeArrayHelpers } from '@/utils';
@@ -19,14 +20,13 @@ const WorkflowStudio = () => {
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
-  // Subscribe to real-time status updates from the Runner via API SSE
   useEffect(() => {
     const sse = new EventSource('http://localhost:8080/api/studio/stream');
 
     sse.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        // Only update if it belongs to this workflow
+
         if (data.workflow_id === workflowId) {
           const updatedNodes = TreeArrayHelpers.updateNodeProperty(
             nodes,
@@ -34,15 +34,19 @@ const WorkflowStudio = () => {
             'status',
             data.status,
           );
-          dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });
+
+          dispatch({
+            type: 'UPDATE_STEP',
+            payload: updatedNodes,
+          });
         }
       } catch (err) {
         console.error('Failed to parse SSE step status:', err);
       }
     };
 
-    sse.addEventListener('Poolected', (_e) => {
-      console.log('🟢 [Studio SSE] Poolected to Go API Status Stream');
+    sse.addEventListener('connected', () => {
+      console.log('🟢 [Studio SSE] Connected');
     });
 
     return () => sse.close();
@@ -56,15 +60,11 @@ const WorkflowStudio = () => {
       config: {},
       onFail: 'stop',
       app: 'none',
-      position: {
-        x: 0,
-        y: 0,
-      },
+      position: { x: 0, y: 0 },
       title: 'New Step',
       children: [],
-      parentId: parentId,
+      parentId,
     });
-
     await WorkflowService.addStep(newStep, nodes, dispatch);
   };
 
@@ -73,21 +73,10 @@ const WorkflowStudio = () => {
   };
 
   const handleCanvasClick = (event: React.MouseEvent) => {
-    const propertiesBar = document.querySelector('[data-properties-bar]');
-    if (propertiesBar && propertiesBar.contains(event.target as Node)) {
-      return;
-    }
-
     const clickedNode = (event.target as Element).closest('[data-node]');
-    if (clickedNode) {
-      return;
-    }
-
+    if (clickedNode) return;
     if (selectedStepId) {
-      dispatch({
-        type: 'SET_SELECTED_STEP',
-        payload: null,
-      });
+      dispatch({ type: 'SET_SELECTED_STEP', payload: null });
     }
   };
 
@@ -105,21 +94,14 @@ const WorkflowStudio = () => {
       app: category === 'web' ? 'web' : category === 'os' ? 'os' : 'none',
       position: { x: 0, y: 0 },
       status: 'idle',
-      parentId: parentId,
+      parentId,
       children: [],
     });
-
     await WorkflowService.addStep(newStep, nodes, dispatch);
   };
 
-  const handleDrop = async (event: React.DragEvent) => {
+  const handleDrop = (event: React.DragEvent) => {
     event.preventDefault();
-    const data = event.dataTransfer.getData('text/plain');
-    if (!data) return;
-
-    // If dropped on empty canvas, we ignore or add to root (if appropriate)
-    // But in this tree, everything should be attached to something.
-    // For now, let's keep it as root if needed (though start/end usually cover it)
   };
 
   const handleDragOver = (event: React.DragEvent) => {
@@ -128,21 +110,37 @@ const WorkflowStudio = () => {
   };
 
   return (
-    <div
-      className="relative w-full h-full overflow-y-auto no-scrollbar flex flex-col items-center py-10 gap-8"
-      ref={canvasRef}
-      onDrop={handleDrop}
-      onDragOver={handleDragOver}
-      onClick={handleCanvasClick}>
-      {nodes.map((node: WorkflowStep) => (
-        <NodeTree
-          key={node.id}
-          node={node}
-          onAddChild={handleAddChild}
-          onDeleteChild={handleDeleteChild}
-          onDropOnNode={handleDropOnNode}
+    <div className="h-full w-full flex flex-col relative overflow-hidden">
+      {/* CANVAS */}
+      <div
+        ref={canvasRef}
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+        onClick={handleCanvasClick}
+        className="relative flex-1 overflow-auto bg-gray-50">
+        {/* DOT GRID */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle, #d1d5db 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
         />
-      ))}
+
+        {/* NODES */}
+        <div className="relative z-10 min-h-full flex flex-col items-center py-20 px-20 gap-0">
+          {nodes.map((node: WorkflowStep) => (
+            <NodeTree
+              key={node.id}
+              node={node}
+              onAddChild={handleAddChild}
+              onDeleteChild={handleDeleteChild}
+              onDropOnNode={handleDropOnNode}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 };

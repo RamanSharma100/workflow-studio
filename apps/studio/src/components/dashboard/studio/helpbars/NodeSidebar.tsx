@@ -6,7 +6,7 @@ import {
   FaKeyboard,
   FaCamera,
   FaClock,
-  FaPlusCircle,
+  FaCodeBranch,
 } from 'react-icons/fa';
 import clsx from 'clsx';
 
@@ -14,7 +14,7 @@ type NodeItemProps = {
   type: string;
   label: string;
   icon: React.ReactNode;
-  category: 'web' | 'os' | 'utility';
+  category: 'web' | 'os' | 'utility' | 'logic';
 };
 
 const NodeItem = ({ type, label, icon, category }: NodeItemProps) => {
@@ -28,110 +28,121 @@ const NodeItem = ({ type, label, icon, category }: NodeItemProps) => {
       draggable
       onDragStart={handleDragStart}
       className={clsx(
-        'flex items-center gap-3 p-3 rounded-xl cursor-grab active:cursor-grabbing transition-all duration-200',
-        'bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-900 group',
+        'group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-grab active:cursor-grabbing',
+        'hover:bg-gray-100 transition-colors duration-150',
       )}>
-      <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-900 group-hover:bg-primary-50 dark:group-hover:bg-primary-900/30 transition-colors text-lg">
+      <div className="w-9 h-9 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center group-hover:scale-105 transition-transform flex-shrink-0">
         {icon}
       </div>
-      <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-primary-600 dark:group-hover:text-primary-400">
-        {label}
-      </span>
+      <span className="text-sm font-medium text-gray-700">{label}</span>
     </div>
   );
 };
 
+const Section = ({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) => (
+  <div className="space-y-1">
+    <div className="flex items-center gap-2 px-3 py-1.5">
+      <div className="text-gray-400 text-xs">{icon}</div>
+      <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+        {title}
+      </span>
+    </div>
+    <div>{children}</div>
+  </div>
+);
+
 const NodeSidebar = () => {
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800">
-      <div className="p-4 border-b border-gray-100 dark:border-gray-800">
-        <h2 className="text-xs font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500">
-          Node Library
-        </h2>
+    <div className="h-full flex flex-col bg-white border-r border-gray-200">
+      {/* HEADER */}
+      <div className="px-4 py-4 border-b border-gray-100 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
+          <FaCodeBranch className="text-gray-500 w-4 h-4" />
+        </div>
+        <p className="text-sm text-gray-500">Drag nodes into workspace</p>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar">
-        {/* Web Actions */}
-        <div className="space-y-3 group">
-          <h3 className="text-[10px] font-black text-primary-500/80 dark:text-primary-400/80 uppercase tracking-[0.2em] flex items-center justify-between px-1 py-1">
-            <span className="flex items-center gap-2">
-              <FaGlobe className="w-2.5 h-2.5" /> Web Automation
-            </span>
-          </h3>
-          <div className="space-y-2">
-            <NodeItem
-              type="navigate"
-              label="Navigate to URL"
-              icon={<FaGlobe className="text-blue-500" />}
-              category="web"
-            />
-            <NodeItem
-              type="click"
-              label="Click Element"
-              icon={<FaMousePointer className="text-indigo-500" />}
-              category="web"
-            />
-            <NodeItem
-              type="type"
-              label="Type Text"
-              icon={<FaKeyboard className="text-emerald-500" />}
-              category="web"
-            />
-            <NodeItem
-              type="screenshot"
-              label="Take Screenshot"
-              icon={<FaCamera className="text-pink-500" />}
-              category="web"
-            />
-          </div>
-        </div>
+      {/* BODY */}
+      <div className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
+        <Section title="Web" icon={<FaGlobe />}>
+          <NodeItem
+            type="navigate"
+            label="Navigate"
+            icon={<FaGlobe className="text-blue-500 w-4 h-4" />}
+            category="web"
+          />
+          <NodeItem
+            type="click"
+            label="Click Element"
+            icon={<FaMousePointer className="text-indigo-500 w-4 h-4" />}
+            category="web"
+          />
+          <NodeItem
+            type="type"
+            label="Type Text"
+            icon={<FaKeyboard className="text-emerald-500 w-4 h-4" />}
+            category="web"
+          />
+          <NodeItem
+            type="screenshot"
+            label="Screenshot"
+            icon={<FaCamera className="text-pink-500 w-4 h-4" />}
+            category="web"
+          />
+        </Section>
 
-        {/* OS Actions */}
-        <div className="space-y-3 group">
-          <h3 className="text-[10px] font-black text-purple-500/80 dark:text-purple-400/80 uppercase tracking-[0.2em] flex items-center justify-between px-1 py-1">
-            <span className="flex items-center gap-2">
-              <FaTerminal className="w-2.5 h-2.5" /> System Actions
-            </span>
-          </h3>
-          <div className="space-y-2">
-            <NodeItem
-              type="runCommand"
-              label="Run Command"
-              icon={<FaTerminal className="text-purple-500" />}
-              category="os"
-            />
-            <NodeItem
-              type="open"
-              label="Open Application"
-              icon={<FaCogs className="text-gray-500" />}
-              category="os"
-            />
-          </div>
-        </div>
+        <Section title="OS" icon={<FaTerminal />}>
+          <NodeItem
+            type="runCommand"
+            label="Run Command"
+            icon={<FaTerminal className="text-purple-500 w-4 h-4" />}
+            category="os"
+          />
+          <NodeItem
+            type="open"
+            label="Open App"
+            icon={<FaCogs className="text-gray-500 w-4 h-4" />}
+            category="os"
+          />
+        </Section>
 
-        {/* Utility Actions */}
-        <div className="space-y-3 group">
-          <h3 className="text-[10px] font-black text-amber-600/80 dark:text-amber-500/80 uppercase tracking-[0.2em] flex items-center justify-between px-1 py-1">
-            <span className="flex items-center gap-2">
-              <FaCogs className="w-2.5 h-2.5" /> Utilities
-            </span>
-          </h3>
-          <div className="space-y-2">
-            <NodeItem
-              type="delay"
-              label="Add Delay"
-              icon={<FaClock className="text-amber-500" />}
-              category="utility"
-            />
-          </div>
-        </div>
+        <Section title="Utility" icon={<FaCogs />}>
+          <NodeItem
+            type="delay"
+            label="Delay"
+            icon={<FaClock className="text-amber-500 w-4 h-4" />}
+            category="utility"
+          />
+        </Section>
+
+        <Section title="Logic" icon={<FaCodeBranch />}>
+          <NodeItem
+            type="if"
+            label="Condition"
+            icon={<FaCodeBranch className="text-cyan-500 w-4 h-4" />}
+            category="logic"
+          />
+        </Section>
       </div>
 
-
-      <div className="p-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-100 dark:border-gray-800">
-        <p className="text-[10px] text-gray-400 leading-tight uppercase font-black tracking-widest text-center opacity-50">
-          Studio v1.0
-        </p>
+      {/* FOOTER */}
+      <div className="p-4 border-t border-gray-100">
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+          <p className="text-[10px] uppercase tracking-widest text-gray-500 font-bold">
+            Workflow Studio
+          </p>
+          <p className="mt-1 text-xs text-gray-400 leading-relaxed">
+            Premium automation workspace with AI-powered workflows.
+          </p>
+        </div>
       </div>
     </div>
   );
