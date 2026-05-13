@@ -1,9 +1,14 @@
-use clap::Parser;
-use eventsource_client::{ClientBuilder, SSE, Client};
-use futures_util::stream::StreamExt;
-use serde::{Deserialize, Serialize};
-use serde_json;
 use open;
+use anyhow;
+use serde_json;
+
+use clap::Parser;
+use serde_json::Value;
+use std::time::{Duration, Instant};
+use serde::{Deserialize, Serialize};
+use futures_util::stream::StreamExt;
+use reqwest::Client as ReqwestClient;
+use eventsource_client::{ClientBuilder, SSE, Client};
 
 mod agent;
 mod types;
@@ -131,63 +136,210 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
     }
 }
 
-async fn connect_to_sse(agent_id: &str, token: &str, args: &Args) {
-    let stream_url = format!("{}/api/agent/stream?agent_id={}", args.api_url, agent_id);
+async fn connect_to_sse(
+    agent_id: &str,
+    token: &str,
+    args: &Args,
+) -> anyhow::Result<()> {
+    let heartbeat_client = ReqwestClient::new();
 
-    println!("🔌 Connecting to: {}", stream_url);
+    let mut missed_heartbeats = 0usize;
+    let mut last_ping = std::time::Instant::now();
 
-    let client = ClientBuilder::for_url(&stream_url)
-        .unwrap()
-        .header("Authorization", &format!("Bearer {}", token))
-        .unwrap()
-        .build();
+    loop {
+        let stream_url = format!(
+            "{}/api/agent/stream?agent_id={}",
+            args.api_url,
+            agent_id
+        );
+        println!("🔌 Connecting to: {}", stream_url);
 
-    // let _http_client = reqwest::Client::new(); // Unused
+        let client = ClientBuilder::for_url(&stream_url)
+                    .unwrap()
+                    .header(
+                        "Authorization",
+                        &format!("Bearer {}", token),
+                    )
+                    .unwrap()
+                    .build();
 
-    let mut stream = client.stream();
+        let mut stream = client.stream();
 
-    while let Some(event) = stream.next().await {
-        match event {
-            Ok(SSE::Event(ev)) => {
-                let data = ev.data;
-                if let Ok(req_res) = serde_json::from_str::<types::RunReq>(&data) {
-                    let _ = agent::execute_workflow(axum::Json(req_res), &args.api_url, token, agent_id).await;
+        while let Some(event) = stream.next().await {
+            match event {
+                Ok(SSE::Event(ev)) => {
+
+                    if ev.event_type == "ping" {
+
+                        println!("🏓 Ping received");
+
+                        last_ping = std::time::Instant::now();
+
+                        let heartbeat_url = format!(
+                            "{}/api/agent/heartbeat",
+                            args.api_url
+                        );
+
+                        let heartbeat_result = heartbeat_client
+                            .post(&heartbeat_url)
+                            .bearer_auth(token)
+                            .json(&serde_json::json!({
+                                "agent_id": agent_id
+                            }))
+                            .send()
+                            .await;
+
+                        match heartbeat_result {
+
+                            Ok(response) => {
+
+                                if response.status().is_success() {
+
+                                    missed_heartbeats = 0;
+
+                                    println!("✅ Pong sent");
+                                } else {
+
+                                    missed_heartbeats += 1;
+
+                                    eprintln!(
+                                        "❌ Heartbeat rejected: {}",
+                                        response.status()
+                                    );
+                                }
+                            }
+
+                            Err(err) => {
+
+                                missed_heartbeats += 1;
+
+                                eprintln!(
+                                    "❌ Heartbeat failed: {}",
+                                    err
+                                );
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    let data = ev.data;
+
+                    if let Ok(req_res) =
+                        serde_json::from_str::<types::RunReq>(&data)
+                    {
+
+                        let _ = agent::execute_workflow(
+                            axum::Json(req_res),
+                            &args.api_url,
+                            token,
+                            agent_id,
+                        )
+                        .await;
+                    } else {
+
+                        eprintln!("❌ Invalid workflow JSON");
+                    }
                 }
 
+                Ok(_) => {}
 
+                Err(err) => {
 
-                else {
-                    eprintln!("❌ Invalid workflow JSON");
+                    missed_heartbeats += 1;
+
+                    eprintln!("❌ SSE error: {}", err);
+
+                    tokio::time::sleep(
+                        std::time::Duration::from_secs(5)
+                    )
+                    .await;
+
+                    if err
+                        .to_string()
+                        .contains("401 Unauthorized")
+                    {
+
+                        println!(
+                            "⚠️ Unauthorized, fetching new token..."
+                        );
+
+                        match Box::pin(fetch_from_api(
+                            &args.api_url,
+                            Some(agent_id),
+                            Some(token),
+                        ))
+                        .await
+                        {
+
+                            Ok((new_agent_id, new_token)) => {
+
+                                if new_agent_id.is_empty()
+                                    || new_token.is_empty()
+                                {
+
+                                    eprintln!(
+                                        "❌ Failed to fetch new token"
+                                    );
+
+                                    return Ok(());
+                                }
+
+                                println!(
+                                    "🔑 New token fetched"
+                                );
+
+                                return Box::pin(connect_to_sse(
+                                    &new_agent_id,
+                                    &new_token,
+                                    args,
+                                ))
+                                .await;
+                            }
+
+                            Err(e) => {
+
+                                eprintln!(
+                                    "❌ Error fetching new token: {}",
+                                    e
+                                );
+
+                                return Ok(());
+                            }
+                        }
+                    }
+
+                    break;
                 }
             }
 
-            Ok(_) => {} // Ignore Comment, Retry, etc.
-            Err(err) => {
-                eprintln!("❌ SSE error: {}", err);
-                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                println!("🔄 ReConnecting to SSE...");
-                // check if 401
-                if err.to_string().contains("401 Unauthorized") {
-                    println!("⚠️ Unauthorized, fetching new token...");
-                    match Box::pin(fetch_from_api(&args.api_url, Some(agent_id), Some(token))).await {
-                        Ok((new_agent_id, new_token)) => {
-                            if new_agent_id.is_empty() || new_token.is_empty() {
-                                eprintln!("❌ Failed to fetch new token, exiting...");
-                                return;
-                            }
-                            println!("🔑 New token fetched, reConnecting...");
-                            Box::pin(connect_to_sse(&new_agent_id, &new_token, args)).await;
-                        },
-                        Err(e) => {
-                            eprintln!("❌ Error fetching new token: {}, exiting...", e);
-                            return;
-                        }
-                    }
-                } else {
-                    Box::pin(connect_to_sse(agent_id, token, args)).await;
+            if last_ping.elapsed() > std::time::Duration::from_secs(90) {
+                missed_heartbeats += 1;
+
+                eprintln!(
+                    "⚠️ Missed heartbeat ({}/3)",
+                    missed_heartbeats
+                );
+
+                last_ping = std::time::Instant::now();
+
+                if missed_heartbeats >= 3 {
+
+                    eprintln!(
+                        "❌ Missed 3 heartbeats. Reconnecting..."
+                    );
+
+                    break;
                 }
             }
         }
+
+        println!("🔄 Reconnecting to SSE in 5 seconds...");
+
+        tokio::time::sleep(
+            std::time::Duration::from_secs(5)
+        )
+        .await;
     }
 }
 

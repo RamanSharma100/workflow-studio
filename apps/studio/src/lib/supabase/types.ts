@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.12 (cd3cf9e)"
+    PostgrestVersion: "14.4"
   }
   public: {
     Tables: {
@@ -49,10 +49,12 @@ export type Database = {
           created_at: string
           expires_at: string | null
           id: string
+          last_seen_at: string | null
           name: string
           os: string[]
           refresh_token: string | null
           revoked: boolean | null
+          status: string | null
           token_hash: string | null
           updated_at: string
           user_id: string
@@ -62,10 +64,12 @@ export type Database = {
           created_at?: string
           expires_at?: string | null
           id?: string
+          last_seen_at?: string | null
           name: string
           os?: string[]
           refresh_token?: string | null
           revoked?: boolean | null
+          status?: string | null
           token_hash?: string | null
           updated_at?: string
           user_id: string
@@ -75,10 +79,12 @@ export type Database = {
           created_at?: string
           expires_at?: string | null
           id?: string
+          last_seen_at?: string | null
           name?: string
           os?: string[]
           refresh_token?: string | null
           revoked?: boolean | null
+          status?: string | null
           token_hash?: string | null
           updated_at?: string
           user_id?: string
@@ -126,6 +132,8 @@ export type Database = {
           data: Json[] | null
           description: string | null
           id: string
+          last_run_at: string | null
+          last_run_status: string | null
           name: string
           updated_at: string
           user_id: string
@@ -135,6 +143,8 @@ export type Database = {
           data?: Json[] | null
           description?: string | null
           id?: string
+          last_run_at?: string | null
+          last_run_status?: string | null
           name?: string
           updated_at?: string
           user_id: string
@@ -144,6 +154,8 @@ export type Database = {
           data?: Json[] | null
           description?: string | null
           id?: string
+          last_run_at?: string | null
+          last_run_status?: string | null
           name?: string
           updated_at?: string
           user_id?: string

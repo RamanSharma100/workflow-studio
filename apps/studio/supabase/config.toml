@@ -43,7 +43,7 @@ pool_mode = "transaction"
 # How many server Poolections to allow per user/database pair.
 default_pool_size = 20
 # Maximum number of client Poolections allowed.
-max_client_Pool = 100
+# max_client_Pool = 100
 
 # [db.vault]
 # secret_key = "env(SECRET_VALUE)"

@@ -1,15 +1,32 @@
 package handlers
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"server/db"
 	"server/middleware"
 	"server/registeries"
+	"time"
 )
 
 var subscribers = make(map[string]chan string)
 
 var agentRegistery = registeries.NewAgentRegistry()
+
+type PingEvent struct {
+	Type      string `json:"type"`
+	Timestamp int64  `json:"timestamp"`
+}
+
+func changeAgentStatus(agentID string, status string) {
+	_, err := db.Pool.Exec(context.Background(), `UPDATE agents
+		SET status = $1, last_seen_at = NOW() WHERE name = $2`, status, agentID)
+	if err != nil {
+		fmt.Println("Failed to update agent status for agent", agentID, ":", err)
+	}
+}
 
 func StreamHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -38,16 +55,20 @@ func StreamHandler(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		fmt.Println("Subscriber disconnected:", agentID)
+		changeAgentStatus(agentID, "offline")
 		agentRegistery.Remove(agentID)
 	}()
 
-	// check if context is having refresh token
+	// Mark agent online immediately
+	changeAgentStatus(agentID, "online")
+
 	refreshToken := r.Context().Value(middleware.ContextKey("refreshToken"))
 	isResponseServed := r.Context().Value(middleware.ContextKey("isResponseServed"))
 	accessToken := r.Context().Value(middleware.ContextKey("accessToken"))
 
 	if refreshToken != nil && isResponseServed != true {
-		fmt.Fprintf(w,
+		fmt.Fprintf(
+			w,
 			"event: token_refreshed\ndata: {\"refreshToken\": \"%v\", \"accessToken\": \"%v\"}\n\n",
 			refreshToken,
 			accessToken,
@@ -57,8 +78,20 @@ func StreamHandler(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
+	heartbeatTicker := time.NewTicker(10 * time.Minute) // Send heartbeat every 10 minutes
+	defer heartbeatTicker.Stop()
+
 	for {
 		select {
+		case <-heartbeatTicker.C:
+			ping := PingEvent{
+				Type:      "ping",
+				Timestamp: time.Now().Unix(),
+			}
+			payload, _ := json.Marshal(ping)
+			fmt.Fprintf(w, "event: ping\n")
+			fmt.Fprintf(w, "data: %s\n\n", payload)
+			flusher.Flush()
 		case msg, ok := <-ch:
 			if !ok {
 				return
@@ -66,6 +99,11 @@ func StreamHandler(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "data: %s\n\n", msg)
 			flusher.Flush()
 		case <-ctx.Done():
+			_, _ = db.Pool.Exec(context.Background(), `INSERT INTO agents (name, status, last_seen_at)
+				VALUES ($1, 'offline', NOW())
+				ON CONFLICT (name) DO UPDATE
+				SET status = 'offline', last_seen_at = NOW()
+			`, agentID)
 			return
 		}
 	}

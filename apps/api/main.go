@@ -30,6 +30,7 @@ func main() {
 	protected_agent := api.PathPrefix("/agent").Subrouter()
 	protected_agent.Use(middleware.ValidateAgentToken(db.Pool))
 	protected_agent.HandleFunc("/stream", handlers.StreamHandler).Methods(http.MethodGet)
+	protected_agent.HandleFunc("/heartbeat", handlers.AgentHeartbeatHandler).Methods(http.MethodPost)
 
 	protected_main := api.PathPrefix("").Subrouter()
 	protected_main.Use(middleware.ValidateUserToken(db.Pool))

@@ -42,8 +42,8 @@ const Dashboard = () => {
   } = useQuery({
     queryKey: ['dashboard-workflows'],
     queryFn: async () => await WorkflowService.getAll(api),
-    refetchInterval: 5000,
-    refetchIntervalInBackground: true,
+    // refetchInterval: 5000,
+    // refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
     retry: 1,
   });
@@ -122,7 +122,7 @@ const Dashboard = () => {
 
           <StatCard
             title="Active Agents"
-            value={stats?.agents.active || 0}
+            value={stats?.agents.online || 0}
             icon={<FaUserCheck className="text-green-500" />}
             subtitle="Currently online"
             loading={loading}
@@ -131,7 +131,7 @@ const Dashboard = () => {
 
           <StatCard
             title="Inactive Agents"
-            value={stats?.agents.inactive || 0}
+            value={(stats?.agents?.total || 0) - (stats?.agents.online || 0)}
             icon={<FaUserClock className="text-orange-500" />}
             subtitle="Offline or disabled"
             loading={loading}
@@ -139,11 +139,11 @@ const Dashboard = () => {
           />
 
           <StatCard
-            title="Activity Rate"
+            title="Activity Rate (In Development)"
             value={
               stats?.agents.total
                 ? `${Math.round(
-                    (stats.agents.active / stats.agents.total) * 100,
+                    (stats.agents.online / stats.agents.total) * 100,
                   )}%`
                 : '0%'
             }
@@ -178,22 +178,21 @@ const Dashboard = () => {
               <div className="space-y-4">
                 <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                   <span className="text-gray-700 dark:text-gray-300">
-                    Active Agents
+                    Online Agents
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold">{stats.agents.active}</span>
+                    <span className="font-semibold">{stats.agents.online}</span>
                     <ActivityIndicator active={true} />
                   </div>
                 </div>
                 <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                   <span className="text-gray-700 dark:text-gray-300">
-                    Inactive Agents
+                    Total Agents
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">
-                      {stats.agents.inactive}
+                      {stats.agents.total || 0}
                     </span>
-                    <ActivityIndicator active={false} />
                   </div>
                 </div>
                 {stats.agents.metadata.length > 0 && (
@@ -218,7 +217,7 @@ const Dashboard = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-gray-600 dark:text-gray-400">
-                    Agent Distribution
+                    Agent Distribution (In Development)
                   </span>
                   <div className="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                     <div
@@ -227,7 +226,7 @@ const Dashboard = () => {
                         width:
                           stats.agents.total > 0
                             ? `${
-                                (stats.agents.active / stats.agents.total) * 100
+                                (stats.agents.online / stats.agents.total) * 100
                               }%`
                             : '0%',
                       }}></div>

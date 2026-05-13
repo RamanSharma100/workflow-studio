@@ -108,21 +108,23 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body Req
-	json.NewDecoder(r.Body).Decode(&body)
+
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
 
 	if body.TempID == "" && body.AgentID == "" {
 		http.Error(w, "TempID or AgentID is required", http.StatusBadRequest)
 		return
 	}
 
-	var agentID string
+	agentID := body.AgentID
 	id := body.TempID
 
-	if body.AgentID != "" {
-		agentID = body.AgentID
-		id = agentID
-	} else {
+	if agentID == "" {
 		agentID = fmt.Sprintf("agent_%d", rand.Intn(1000000))
+		id = agentID
 	}
 
 	secret := os.Getenv("AGENT_JWT_SECRET")
@@ -131,29 +133,6 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tokenExpires := time.Now().Add(24 * time.Hour).Unix()
-	claims := jwt.MapClaims{
-		"agent_id": agentID,
-		"exp":      tokenExpires,
-	}
-	tokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	token, err := tokenObj.SignedString([]byte(secret))
-	if err != nil {
-		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
-		return
-	}
-
-	refreshToken := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"agent_id": agentID,
-		"exp":      time.Now().Add(7 * 24 * time.Hour).Unix(),
-	})
-
-	refreshTokenString, err := refreshToken.SignedString([]byte(secret))
-	if err != nil {
-		http.Error(w, "Failed to generate refresh token", http.StatusInternalServerError)
-		return
-	}
-	// get userID from conext
 	userID, ok := r.Context().Value(middleware.ContextKey("userID")).(string)
 	if !ok || userID == "" {
 		http.Error(w, "User ID not found in context", http.StatusUnauthorized)
@@ -162,7 +141,13 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 
 	var existingAgentID string
 
-	err = db.Pool.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&existingAgentID)
+	err := db.Pool.QueryRow(
+		r.Context(),
+		`SELECT name FROM agents WHERE name = $1 AND user_id = $2 LIMIT 1`,
+		agentID,
+		userID,
+	).Scan(&existingAgentID)
+
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		fmt.Println("Error checking existing agent:", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
@@ -170,46 +155,158 @@ func ConfirmAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if existingAgentID != "" {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		response := map[string]string{
-			"agent_id": existingAgentID,
-			"status":   "success",
-			"message":  "Agent already exists",
-		}
-		msg := fmt.Sprintf(`{"agent_id": "%s", "token": "%s"}`, agentID, token)
 
-		if ch, ok := tempAgents[id]; ok {
-			ch <- msg
-			delete(tempAgents, id)
+		if body.AgentID != "" && body.AgentID != existingAgentID {
+			fmt.Println(
+				"Agent mismatch:",
+				body.AgentID,
+				"!=",
+				existingAgentID,
+			)
+
+			http.Error(
+				w,
+				"Agent ID mismatch",
+				http.StatusConflict,
+			)
+
+			return
 		}
 
-		json.NewEncoder(w).Encode(response)
-		return
+		agentID = existingAgentID
+		id = existingAgentID
 	}
 
-	_, err = db.Pool.Exec(r.Context(), `
-		INSERT INTO agents (name, user_id, token_hash, expires_at, refresh_token)
-		VALUES ($1, $2, $3, $4, $5)
-	`, agentID, userID, token, time.Unix(tokenExpires, 0), refreshTokenString)
+	tokenExpires := time.Now().Add(24 * time.Hour).Unix()
+
+	claims := jwt.MapClaims{
+		"agent_id": agentID,
+		"exp":      tokenExpires,
+	}
+
+	tokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+
+	token, err := tokenObj.SignedString([]byte(secret))
 	if err != nil {
-		fmt.Println("Error inserting agent:", err)
+		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
 	}
 
-	msg := fmt.Sprintf(`{"agent_id": "%s", "token": "%s"}`, agentID, token)
+	refreshTokenObj := jwt.NewWithClaims(
+		jwt.SigningMethodHS256,
+		jwt.MapClaims{
+			"agent_id": agentID,
+			"exp":      time.Now().Add(7 * 24 * time.Hour).Unix(),
+		},
+	)
+
+	refreshTokenString, err := refreshTokenObj.SignedString([]byte(secret))
+	if err != nil {
+		http.Error(w, "Failed to generate refresh token", http.StatusInternalServerError)
+		return
+	}
+
+	if existingAgentID != "" {
+
+		_, err = db.Pool.Exec(
+			r.Context(),
+			`
+			UPDATE agents
+			SET token_hash = $1,
+			    refresh_token = $2,
+			    expires_at = $3,
+			    active = true,
+			    revoked = false,
+			    updated_at = NOW(),
+			    last_seen_at = NOW(),
+			    status = 'online'
+			WHERE name = $4
+			`,
+			token,
+			refreshTokenString,
+			time.Unix(tokenExpires, 0),
+			agentID,
+		)
+
+		if err != nil {
+			fmt.Println("Error updating existing agent:", err)
+			http.Error(w, "Failed to update agent", http.StatusInternalServerError)
+			return
+		}
+
+	} else {
+
+		_, err = db.Pool.Exec(
+			r.Context(),
+			`
+			INSERT INTO agents (
+				name,
+				user_id,
+				token_hash,
+				expires_at,
+				refresh_token,
+				active,
+				revoked,
+				last_seen_at,
+				status
+			)
+			VALUES (
+				$1,
+				$2,
+				$3,
+				$4,
+				$5,
+				true,
+				false,
+				NOW(),
+				'online'
+			)
+			`,
+			agentID,
+			userID,
+			token,
+			time.Unix(tokenExpires, 0),
+			refreshTokenString,
+		)
+
+		if err != nil {
+			fmt.Println("Error inserting agent:", err)
+			http.Error(w, "Failed to create agent", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	msg := fmt.Sprintf(
+		`{"agent_id":"%s","token":"%s"}`,
+		agentID,
+		token,
+	)
+
+	fmt.Println("Sending auth event to:", id)
+
 	if ch, ok := tempAgents[id]; ok {
-		ch <- msg
+
+		select {
+		case ch <- msg:
+			fmt.Println("✅ Auth event delivered")
+		default:
+			fmt.Println("⚠️ SSE channel blocked")
+		}
+
 		delete(tempAgents, id)
+
+	} else {
+
+		fmt.Println("❌ No temp agent channel found for:", id)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	response := map[string]string{
+
+	json.NewEncoder(w).Encode(map[string]string{
 		"agent_id": agentID,
 		"status":   "success",
 		"message":  "Agent confirmed successfully",
-	}
-	json.NewEncoder(w).Encode(response)
+	})
 }
 
 func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (string, error) {
@@ -225,7 +322,7 @@ func checkAgentLogin(w http.ResponseWriter, r *http.Request, agentID string) (st
 	}
 
 	var existingAgentToken string
-	err := db.Pool.QueryRow(r.Context(), `SELECT token_hash FROM agents WHERE name = $1 AND revoked = false`, agentID).Scan(&existingAgentToken)
+	err := db.Pool.QueryRow(r.Context(), `SELECT token_hash FROM agents WHERE name = $1 AND revoked = false AND active = true`, agentID).Scan(&existingAgentToken)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", errors.New("agent not found")
