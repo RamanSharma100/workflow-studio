@@ -2,9 +2,12 @@ package runners
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"server/db"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -50,6 +53,146 @@ func UpdateRunnerStatus(runnerID string, status string) error {
 		WHERE name = $2
 		`,
 		status,
+		runnerID,
+	)
+
+	return err
+}
+
+func (repo *Repository) FindRunner(
+	ctx context.Context,
+	runnerID string,
+	userID string,
+) (string, error) {
+
+	var existingRunnerID string
+
+	err := repo.db.QueryRow(
+		ctx,
+		`
+		SELECT name
+		FROM runners
+		WHERE name = $1
+		AND user_id = $2
+		LIMIT 1
+		`,
+		runnerID,
+		userID,
+	).Scan(&existingRunnerID)
+
+	if err != nil {
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+
+		return "", err
+	}
+
+	return existingRunnerID, nil
+}
+
+func (repo *Repository) FindActiveRunnerToken(
+	ctx context.Context,
+	runnerID string,
+) (string, error) {
+
+	var token string
+
+	err := repo.db.QueryRow(
+		ctx,
+		`
+		SELECT token_hash
+		FROM runners
+		WHERE name = $1
+		AND revoked = false
+		AND active = true
+		`,
+		runnerID,
+	).Scan(&token)
+
+	if err != nil {
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+
+		return "", err
+	}
+
+	return token, nil
+}
+
+func (repo *Repository) CreateRunner(
+	ctx context.Context,
+	runnerID string,
+	userID string,
+	accessToken string,
+	refreshToken string,
+	expiresAt time.Time,
+) error {
+
+	_, err := repo.db.Exec(
+		ctx,
+		`
+		INSERT INTO runners (
+			name,
+			user_id,
+			token_hash,
+			refresh_token,
+			expires_at,
+			active,
+			revoked,
+			last_seen_at,
+			status
+		)
+		VALUES (
+			$1,
+			$2,
+			$3,
+			$4,
+			$5,
+			true,
+			false,
+			NOW(),
+			'online'
+		)
+		`,
+		runnerID,
+		userID,
+		accessToken,
+		refreshToken,
+		expiresAt,
+	)
+
+	return err
+}
+
+func (repo *Repository) UpdateRunnerTokens(
+	ctx context.Context,
+	runnerID string,
+	accessToken string,
+	refreshToken string,
+	expiresAt time.Time,
+) error {
+
+	_, err := repo.db.Exec(
+		ctx,
+		`
+		UPDATE runners
+		SET token_hash = $1,
+		    refresh_token = $2,
+		    expires_at = $3,
+		    active = true,
+		    revoked = false,
+		    updated_at = NOW(),
+		    last_seen_at = NOW(),
+		    status = 'online'
+		WHERE name = $4
+		`,
+		accessToken,
+		refreshToken,
+		expiresAt,
 		runnerID,
 	)
 

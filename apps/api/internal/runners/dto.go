@@ -9,7 +9,12 @@ type TriggerRequest struct {
 
 type InitRunnerEvent struct {
 	Type   string `json:"type"`
-	TempID string `json:"runner_temp_id"`
+	TempID string `json:"temp_id"`
+}
+
+type RegisterRequiredEvent struct {
+	Type     string `json:"type"`
+	RunnerID string `json:"runner_id"`
 }
 
 type LoginRequiredEvent struct {
@@ -18,11 +23,17 @@ type LoginRequiredEvent struct {
 }
 
 type LoginSuccessEvent struct {
-	Type  string `json:"type"`
-	Token string `json:"token"`
+	Type     string `json:"type"`
+	Token    string `json:"token"`
+	RunnerID string `json:"runner_id"`
 }
 
 type ConfirmRunnerRequest struct {
 	TempID   string `json:"temp_id"`
 	RunnerID string `json:"runner_id"`
+}
+
+type AuthResponse struct {
+	RunnerID string `json:"runner_id"`
+	Token    string `json:"token"`
 }

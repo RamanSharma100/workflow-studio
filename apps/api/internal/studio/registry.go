@@ -2,32 +2,33 @@ package studio
 
 import "sync"
 
-type StudioRegistry struct {
-	mu          sync.RWMutex
+type Registry struct {
 	subscribers map[chan string]bool
+	mu          sync.RWMutex
 }
 
-func NewStudioRegistry() *StudioRegistry {
-	return &StudioRegistry{
+func NewRegistry() *Registry {
+	return &Registry{
 		subscribers: make(map[chan string]bool),
 	}
 }
 
-func (r *StudioRegistry) Add(ch chan string) {
+func (r *Registry) Add(ch chan string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	r.subscribers[ch] = true
 }
 
-func (r *StudioRegistry) Remove(ch chan string) {
+func (r *Registry) Remove(ch chan string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	delete(r.subscribers, ch)
+	close(ch)
 }
 
-func (r *StudioRegistry) Broadcast(message string) {
+func (r *Registry) Broadcast(message string) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 

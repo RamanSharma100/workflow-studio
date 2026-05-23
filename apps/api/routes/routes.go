@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	routes_runner "server/routes/runner"
+	routes_studio "server/routes/studio"
 	routes_workflow "server/routes/workflow"
 
 	"github.com/gorilla/mux"
@@ -23,4 +24,5 @@ func Load() {
 
 	routes_runner.RegisterRoutes(api)
 	routes_workflow.RegisterRoutes(api)
+	routes_studio.RegisterRoutes(api)
 }
