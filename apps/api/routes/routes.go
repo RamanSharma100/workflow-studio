@@ -1,8 +1,13 @@
-package runner
+package routes
 
 import (
+	"log"
 	"net/http"
+	"os"
 
+	"server/middleware"
+	routes_ai "server/routes/ai"
+	routes_mcp "server/routes/mcp"
 	routes_runner "server/routes/runner"
 	routes_studio "server/routes/studio"
 	routes_workflow "server/routes/workflow"
@@ -25,4 +30,20 @@ func Load() {
 	routes_runner.RegisterRoutes(api)
 	routes_workflow.RegisterRoutes(api)
 	routes_studio.RegisterRoutes(api)
+	routes_ai.RegisterRoutes(api)
+	routes_mcp.RegisterRoutes(api)
+
+	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error":"Route not found"}`))
+	})
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	log.Println("Server listening on port", port)
+	// Wrap entire router with CORS
+	log.Fatal(http.ListenAndServe(":"+port, middleware.CorsMiddleware(r)))
 }
