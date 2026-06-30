@@ -22,17 +22,17 @@ const topbarActions: TopbarAction[] = [
   {
     label: '',
     icon: FiSearch,
-    onClick: () => console.log('Search clicked'),
+    onClick: () => undefined,
   },
   {
     label: '',
     icon: FiBell,
-    onClick: () => console.log('Notifications clicked'),
+    onClick: () => undefined,
     isDropdown: true,
     children: [
       {
         label: 'New Notification',
-        onClick: () => console.log('New Notification clicked'),
+        onClick: () => undefined,
       },
     ],
 
@@ -87,7 +87,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
           isMobile || isTablet ? setSidebarOpen(false) : undefined,
       },
     ],
-    [pathname, isMobile, isTablet]
+    [pathname, isMobile, isTablet],
   );
 
   const activeNavItem = navItems.find((item) => item.active);
@@ -105,8 +105,8 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
         isMobile || isTablet
           ? 'flex flex-col'
           : sidebarOpen
-          ? 'grid grid-cols-[250px_1fr]'
-          : 'grid grid-cols-1'
+            ? 'grid grid-cols-[250px_1fr]'
+            : 'grid grid-cols-1',
       )}>
       {/* Sidebar for desktop/tablet, Drawer for mobile */}
       {isMobile || isTablet ? (
@@ -149,7 +149,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                   width="full"
                   logoclassname="text-center"
                   className={clsx(
-                    'border-r z-10 border-neutral-200 shadow-none'
+                    'border-r z-10 border-neutral-200 shadow-none',
                   )}
                 />
                 {/* close button */}

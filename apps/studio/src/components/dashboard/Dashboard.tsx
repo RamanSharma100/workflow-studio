@@ -18,6 +18,7 @@ import { WorkflowService } from '@/services/workflow.service';
 
 const Dashboard = () => {
   const { user } = useAuth();
+  const api = useAPI(true);
 
   const {
     data: stats,
@@ -27,18 +28,15 @@ const Dashboard = () => {
   } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
-      return await DashboardService.getStats();
+      return await DashboardService.getStats(api);
     },
   });
-
-  const api = useAPI(true);
 
   const {
     data: workflows,
     isLoading: workflowsLoading,
     isRefetching: workflowsRefetching,
     refetch: refetchWorkflows,
-    error: workflowsError,
   } = useQuery({
     queryKey: ['dashboard-workflows'],
     queryFn: async () => await WorkflowService.getAll(api),
@@ -47,11 +45,6 @@ const Dashboard = () => {
     refetchOnWindowFocus: true,
     retry: 1,
   });
-
-  // Log error if workflows fail to load
-  if (workflowsError) {
-    console.error('❌ Dashboard workflows error:', workflowsError);
-  }
 
   const handleRefetch = () => {
     refetch();
@@ -69,7 +62,7 @@ const Dashboard = () => {
               <span className="ml-2">👋</span>
             </h1>
             <p className="text-gray-600 dark:text-gray-400 mt-2">
-              Overview of your agents and system status
+              Overview of your runner connection, agents, and workflow status
             </p>
           </div>
           <div className="flex gap-1">
@@ -108,14 +101,14 @@ const Dashboard = () => {
         {/* Stats Card */}
         <div className="grid grid-cols-5 gap-6 mb-8">
           <StatCard
-            title="Total Agents"
+            title="Execution Agents"
             titleLink={{
               href: '/dashboard/studio/agents',
               label: 'Manage Agents',
             }}
             value={stats?.agents.total || 0}
             icon={<FaUsers className="text-blue-500" />}
-            subtitle="All registered agents"
+            subtitle="All registered execution agents"
             loading={loading}
             className="border-l-4 border-l-blue-500"
           />
@@ -124,7 +117,7 @@ const Dashboard = () => {
             title="Active Agents"
             value={stats?.agents.online || 0}
             icon={<FaUserCheck className="text-green-500" />}
-            subtitle="Currently online"
+            subtitle="Active and connected"
             loading={loading}
             className="border-l-4 border-l-green-500"
           />
@@ -133,13 +126,13 @@ const Dashboard = () => {
             title="Inactive Agents"
             value={(stats?.agents?.total || 0) - (stats?.agents.online || 0)}
             icon={<FaUserClock className="text-orange-500" />}
-            subtitle="Offline or disabled"
+            subtitle="Inactive or paused"
             loading={loading}
             className="border-l-4 border-l-orange-500"
           />
 
           <StatCard
-            title="Activity Rate (In Development)"
+            title="Parallel Readiness"
             value={
               stats?.agents.total
                 ? `${Math.round(
@@ -148,7 +141,7 @@ const Dashboard = () => {
                 : '0%'
             }
             icon={<LuActivity className="text-purple-500" />}
-            subtitle="Overall availability"
+            subtitle="How much of the pool is available"
             loading={loading}
             className="border-l-4 border-l-purple-500"
           />
@@ -173,7 +166,7 @@ const Dashboard = () => {
             <Card className="p-6" shadow="medium" rounded="medium">
               <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <FaServer className="text-gray-500" />
-                Agent Status Overview
+                Execution Pool Overview
               </h2>
               <div className="space-y-4">
                 <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
@@ -217,7 +210,7 @@ const Dashboard = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-gray-600 dark:text-gray-400">
-                    Agent Distribution (In Development)
+                    Parallel Agent Distribution
                   </span>
                   <div className="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                     <div
@@ -237,8 +230,8 @@ const Dashboard = () => {
                   <div className="text-center py-8">
                     <FaExclamationTriangle className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
                     <p className="text-gray-600 dark:text-gray-400">
-                      No agents registered yet. Get started by adding your first
-                      agent.
+                      No execution agents registered yet. Create your first
+                      agent to start parallel runs.
                     </p>
                   </div>
                 )}
@@ -251,7 +244,7 @@ const Dashboard = () => {
                     </div>
                     <p className="text-yellow-700 dark:text-yellow-300 text-sm mt-1">
                       {stats.agents.inactive} agent(s) are currently inactive
-                      and may require attention.
+                      and may need to be reactivated before they can take work.
                     </p>
                   </div>
                 )}
@@ -265,7 +258,7 @@ const Dashboard = () => {
           <div className="text-center py-12">
             <FaSync className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-4" />
             <p className="text-gray-600 dark:text-gray-400">
-              Loading dashboard data...
+              Loading runner and agent data...
             </p>
           </div>
         )}

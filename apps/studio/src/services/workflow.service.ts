@@ -48,37 +48,17 @@ export class WorkflowService {
       data: workflow.data ?? null,
     };
 
-    return await api.post('/workflows', payload);
+    return await api.post('/workflow', payload);
   };
 
   static getAll = async (api: UseAPIReturn): Promise<WorkflowData[]> => {
     try {
-      const result = await api.get('/workflows');
-      console.log('🔍 WorkflowService.getAll() raw result:', result);
-      console.log(
-        '🔍 Result type:',
-        typeof result,
-        'Is array?',
-        Array.isArray(result),
-      );
-      if (result && typeof result === 'object') {
-        console.log('🔍 Result keys:', Object.keys(result));
-      }
+      const result = await api.get('/workflow');
       const workflows = Array.isArray(result) ? result : result?.data || [];
-      console.log(
-        '🔍 Parsed workflows:',
-        workflows,
-        'Count:',
-        workflows.length,
-      );
       return workflows;
     } catch (error: any) {
-      console.error('❌ WorkflowService.getAll() error:', error);
-      console.error('❌ Error message:', error.message);
-      console.error('❌ Error code:', error.code);
-      if (error.response) {
-        console.error('❌ Response status:', error.response.status);
-        console.error('❌ Response data:', error.response.data);
+      if (error?.response?.status === 401 || error?.response?.status === 404) {
+        return [];
       }
       throw error;
     }
@@ -88,7 +68,7 @@ export class WorkflowService {
     api: UseAPIReturn,
     id: string,
   ): Promise<WorkflowData> => {
-    return await api.get(`/workflows/${id}`);
+    return await api.get(`/workflow/${id}`);
   };
 
   static update = async (
@@ -101,11 +81,11 @@ export class WorkflowService {
       description: workflow.description,
       data: workflow.data,
     };
-    return await api.patch(`/workflows/${id}`, payload);
+    return await api.patch(`/workflow/${id}`, payload);
   };
 
   static delete = async (api: UseAPIReturn, id: string): Promise<void> => {
-    return await api.delete(`/workflows/${id}`);
+    return await api.delete(`/workflow/${id}`);
   };
 
   static addStep = async (
@@ -150,16 +130,15 @@ export class WorkflowService {
     }
 
     try {
-      const res = await api.post(`/agent/trigger`, {
+      const res = await api.post(`/runner/trigger`, {
         session_id: `session_${Date.now()}`,
         workflow: workflow,
+        agent_ids: workflow.settings?.agentIds ?? [],
       });
 
       const message = res?.message || 'Workflow triggered successfully';
       toast.success(message);
     } catch (error: any) {
-      console.error('Trigger failed:', error);
-
       let errorMessage = 'Execution failed';
 
       if (error.response) {

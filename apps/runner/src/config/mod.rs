@@ -3,7 +3,8 @@ use std::{fs, path::PathBuf};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Config {
-    pub agent_id: String,
+    #[serde(alias = "agent_id")]
+    pub runner_id: String,
     pub token: String,
 }
 

@@ -177,7 +177,7 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 	}
 }
 
-func ValidateAgentToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
+func ValidateRunnerToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
@@ -211,7 +211,7 @@ func ValidateAgentToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 
 				err := db.QueryRow(r.Context(),
 					`SELECT EXISTS(
-						SELECT 1 FROM agents 
+						SELECT 1 FROM runners 
 						WHERE name=$1 AND revoked=false
 					)`,
 					agentID,

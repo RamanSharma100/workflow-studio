@@ -4,14 +4,28 @@ import { WorkflowConfigs } from './config';
 
 export const WorkflowOSType = z.enum(['windows', 'mac', 'linux']);
 
-// Base fields shared by ALL workflow steps
+const defaultWorkflowOS = (() => {
+  if (typeof window === 'undefined') return 'linux';
+
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  if (userAgent.includes('windows')) return 'windows';
+  if (userAgent.includes('mac')) return 'mac';
+  return 'linux';
+})();
+
 const WorkflowBaseStepSchema = z.object({
   id: z.string().uuid().describe('Unique identifier for the step'),
   title: z.string().min(1).describe('Human-readable name for the node'),
   position: z.object({ x: z.number(), y: z.number() }).optional(),
   parentId: z.string().uuid().optional(),
-  onFail: z.enum(['stop', 'continue']).default('stop').describe('Action on step failure'),
-  status: z.enum(['idle', 'running', 'completed', 'failed']).default('idle').describe('Current execution state'),
+  onFail: z
+    .enum(['stop', 'continue'])
+    .default('stop')
+    .describe('Action on step failure'),
+  status: z
+    .enum(['idle', 'running', 'completed', 'failed'])
+    .default('idle')
+    .describe('Current execution state'),
 });
 
 export const WorkflowWebDomainSchema = WorkflowBaseStepSchema.extend({
@@ -19,15 +33,17 @@ export const WorkflowWebDomainSchema = WorkflowBaseStepSchema.extend({
   action: WorkflowActions.web,
   app: z.literal('web').default('web'),
   browser: WorkflowConfigs.Browser.optional(),
-  config: z.union([
-    WorkflowConfigs.WebNavigate,
-    WorkflowConfigs.WebClick,
-    WorkflowConfigs.WebType,
-    WorkflowConfigs.WebEvaluate,
-    WorkflowConfigs.WebScreenshot,
-    WorkflowConfigs.WebWaitForSelector,
-    WorkflowConfigs.WebClose,
-  ]).default({} as any),
+  config: z
+    .union([
+      WorkflowConfigs.WebNavigate,
+      WorkflowConfigs.WebClick,
+      WorkflowConfigs.WebType,
+      WorkflowConfigs.WebEvaluate,
+      WorkflowConfigs.WebScreenshot,
+      WorkflowConfigs.WebWaitForSelector,
+      WorkflowConfigs.WebClose,
+    ])
+    .default({} as any),
 }).strict();
 
 export type WorkflowWebDomain = z.infer<typeof WorkflowWebDomainSchema>;
@@ -36,15 +52,17 @@ export const WorkflowOSDomainSchema = WorkflowBaseStepSchema.extend({
   domain: z.literal('os'),
   action: WorkflowActions.os,
   app: z.literal('os').default('os'),
-  config: z.union([
-    WorkflowConfigs.OSOpenApp,
-    WorkflowConfigs.OSFocusApp,
-    WorkflowConfigs.OSRunCmd,
-    WorkflowConfigs.OSTypeText,
-    WorkflowConfigs.OSKeyPress,
-    WorkflowConfigs.OSMouseClick,
-    WorkflowConfigs.OSWait,
-  ]).default({} as any),
+  config: z
+    .union([
+      WorkflowConfigs.OSOpenApp,
+      WorkflowConfigs.OSFocusApp,
+      WorkflowConfigs.OSRunCmd,
+      WorkflowConfigs.OSTypeText,
+      WorkflowConfigs.OSKeyPress,
+      WorkflowConfigs.OSMouseClick,
+      WorkflowConfigs.OSWait,
+    ])
+    .default({} as any),
 }).strict();
 
 export type WorkflowOSDomain = z.infer<typeof WorkflowOSDomainSchema>;
@@ -52,13 +70,14 @@ export type WorkflowOSDomain = z.infer<typeof WorkflowOSDomainSchema>;
 export const WorkflowUtilityDomainSchema = WorkflowBaseStepSchema.extend({
   domain: z.literal('utility'),
   action: WorkflowActions.utility,
-  config: z.union([
-    WorkflowConfigs.UtilDelay,
-    WorkflowConfigs.UtilSetVar,
-    WorkflowConfigs.UtilAssert,
-  ]).default({} as any),
+  config: z
+    .union([
+      WorkflowConfigs.UtilDelay,
+      WorkflowConfigs.UtilSetVar,
+      WorkflowConfigs.UtilAssert,
+    ])
+    .default({} as any),
 }).strict();
-
 
 export type WorkflowUtilityDomain = z.infer<typeof WorkflowUtilityDomainSchema>;
 
@@ -71,10 +90,11 @@ export const WorkflowTerminalDomainSchema = WorkflowBaseStepSchema.extend({
   saveAs: z.string().optional(),
 }).strict();
 
-export type WorkflowTerminalDomain = z.infer<typeof WorkflowTerminalDomainSchema>;
+export type WorkflowTerminalDomain = z.infer<
+  typeof WorkflowTerminalDomainSchema
+>;
 
-
-export const WorkflowStepSchema: z.ZodType<any> = z.lazy(() => 
+export const WorkflowStepSchema: z.ZodType<any> = z.lazy(() =>
   z.discriminatedUnion('domain', [
     WorkflowWebDomainSchema.extend({
       children: z.array(WorkflowStepSchema).default([]),
@@ -88,43 +108,67 @@ export const WorkflowStepSchema: z.ZodType<any> = z.lazy(() =>
     WorkflowTerminalDomainSchema.extend({
       children: z.array(WorkflowStepSchema).default([]),
     }),
-  ])
+  ]),
 );
 
 export type WorkflowStep = z.infer<typeof WorkflowStepSchema> & {
   children?: WorkflowStep[];
 };
 
-export const WorkflowSchema = z.object({
-  id: z.string().uuid().describe('Unique identifier for the workflow'),
-  name: z.string().min(1).max(100).describe('Name of the workflow'),
-  description: z.string().max(500).optional().describe('Brief summary of what this workflow does'),
-  variables: z.record(z.unknown()).default({}).describe('Global variables available to all steps'),
-  steps: z.array(WorkflowStepSchema).min(1).describe('Ordered list of steps to execute'),
-  settings: z
-    .object({
-      execution: z.enum(['sequential']).default('sequential').describe('Order of step execution'),
-      os: WorkflowOSType.default(
-        process.platform === 'win32'
-          ? 'windows'
-          : process.platform === 'darwin'
-          ? 'mac'
-          : ('linux' as any)
-      ).describe('Target operating system for the runner'),
-      retry: z
-        .object({
-          count: z.number().int().nonnegative().default(0).describe('Number of times to retry failed steps'),
-          delayMs: z.number().int().nonnegative().default(0).describe('Delay between retries in ms'),
-        })
-        .default({ count: 0, delayMs: 0 }),
-    })
-    .default({
-      execution: 'sequential',
-      os: 'linux',
-      retry: { count: 0, delayMs: 0 },
-    }),
-}).strict();
-
-
+export const WorkflowSchema = z
+  .object({
+    id: z.string().uuid().describe('Unique identifier for the workflow'),
+    name: z.string().min(1).max(100).describe('Name of the workflow'),
+    description: z
+      .string()
+      .max(500)
+      .optional()
+      .describe('Brief summary of what this workflow does'),
+    variables: z
+      .record(z.unknown())
+      .default({})
+      .describe('Global variables available to all steps'),
+    steps: z
+      .array(WorkflowStepSchema)
+      .min(1)
+      .describe('Ordered list of steps to execute'),
+    settings: z
+      .object({
+        execution: z
+          .enum(['sequential', 'parallel'])
+          .default('sequential')
+          .describe('Order of step execution'),
+        os: WorkflowOSType.default(defaultWorkflowOS as any).describe(
+          'Target operating system for the runner',
+        ),
+        agentIds: z
+          .array(z.string().uuid())
+          .default([])
+          .describe('Target execution agent IDs'),
+        retry: z
+          .object({
+            count: z
+              .number()
+              .int()
+              .nonnegative()
+              .default(0)
+              .describe('Number of times to retry failed steps'),
+            delayMs: z
+              .number()
+              .int()
+              .nonnegative()
+              .default(0)
+              .describe('Delay between retries in ms'),
+          })
+          .default({ count: 0, delayMs: 0 }),
+      })
+      .default({
+        execution: 'sequential',
+        os: 'linux',
+        agentIds: [],
+        retry: { count: 0, delayMs: 0 },
+      }),
+  })
+  .strict();
 
 export type Workflow = z.infer<typeof WorkflowSchema>;

@@ -5,11 +5,13 @@ import "encoding/json"
 type TriggerRequest struct {
 	Workflow  json.RawMessage `json:"workflow"`
 	SessionID json.RawMessage `json:"session_id"`
+	AgentIDs  json.RawMessage `json:"agent_ids,omitempty"`
 }
 
 type InitRunnerEvent struct {
-	Type   string `json:"type"`
-	TempID string `json:"temp_id"`
+	Type         string `json:"type"`
+	RunnerTempID string `json:"runner_temp_id"`
+	TempID       string `json:"temp_id,omitempty"`
 }
 
 type RegisterRequiredEvent struct {
@@ -29,8 +31,9 @@ type LoginSuccessEvent struct {
 }
 
 type ConfirmRunnerRequest struct {
-	TempID   string `json:"temp_id"`
-	RunnerID string `json:"runner_id"`
+	RunnerTempID string `json:"runner_temp_id"`
+	TempID       string `json:"temp_id,omitempty"`
+	RunnerID     string `json:"runner_id"`
 }
 
 type AuthResponse struct {

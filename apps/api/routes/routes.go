@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"server/middleware"
+	routes_agents "server/routes/agents"
 	routes_ai "server/routes/ai"
 	routes_mcp "server/routes/mcp"
 	routes_runner "server/routes/runner"
@@ -32,6 +33,7 @@ func Load() {
 	routes_studio.RegisterRoutes(api)
 	routes_ai.RegisterRoutes(api)
 	routes_mcp.RegisterRoutes(api)
+	routes_agents.RegisterRoutes(api)
 
 	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

@@ -19,10 +19,12 @@ pub struct Workflow {
     pub steps: Vec<WorkflowStep>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct RunReq {
     pub workflow: Workflow,
     pub session_id: Option<String>,
+    #[serde(default)]
+    pub agent_ids: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

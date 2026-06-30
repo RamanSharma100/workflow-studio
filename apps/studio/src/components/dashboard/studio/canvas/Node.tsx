@@ -59,10 +59,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
   const isSelected = selectedStepId === id;
   const isTerminal = domain === 'terminal';
 
-  const handleDrop = async (
-    event: React.DragEvent<HTMLDivElement>,
-    data: any,
-  ) => {
+  const handleDrop = async (data: any) => {
     if (!data) return;
     if (isTerminal && title === 'End') {
       return toast.error('Cannot add step after the end node');

@@ -1,5 +1,14 @@
-import { supabase } from '@/helpers/supabase';
-import type { Tables } from '@/lib/supabase/types';
+import type { UseAPIReturn } from '@/hooks/useAPI';
+
+export type AgentSummary = {
+  id: string;
+  name: string;
+  os: string[];
+  active: boolean;
+  revoked: boolean;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Stats = {
   agents: {
@@ -7,17 +16,13 @@ export type Stats = {
     active: number;
     online: number;
     inactive: number;
-    metadata: Partial<Tables<'agents'>>[];
-    logs: Tables<'agent_logs'>[];
+    metadata: AgentSummary[];
+    logs: never[];
   };
 };
 
 export class DashboardService {
-  static getStats = async (): Promise<Stats> => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
+  static getStats = async (api: UseAPIReturn): Promise<Stats> => {
     const statsData: Stats = {
       agents: {
         total: 0,
@@ -28,24 +33,16 @@ export class DashboardService {
         logs: [],
       },
     };
-    if (!user) return statsData;
 
-    // Fetch agents data with join to agent_logs to determine activity
-    const { data: agents, error: agentsError } = await supabase
-      .from('agents')
-      .select(
-        'id, name, created_at, updated_at, status, active, last_seen_at, os, revoked, agent_logs(*)',
-      )
-      .order('created_at', { ascending: false })
-      .eq('user_id', user.id);
+    try {
+      const agents = (await api.get('/agents')) as AgentSummary[];
 
-    if (agentsError) {
-      console.error('Error fetching agents:', agentsError);
-      return statsData;
-    }
+      if (!Array.isArray(agents) || agents.length === 0) {
+        return statsData;
+      }
 
-    if (agents?.length > 0) {
       statsData.agents.total = agents.length;
+
       agents.forEach((agent) => {
         if (agent.active) {
           statsData.agents.active += 1;
@@ -53,30 +50,20 @@ export class DashboardService {
           statsData.agents.inactive += 1;
         }
 
-        if (agent.status === 'online') {
+        if (agent.active && !agent.revoked) {
           statsData.agents.online += 1;
         }
 
-        statsData.agents.metadata.push({
-          id: agent.id,
-          name: agent.name,
-          created_at: agent.created_at,
-          updated_at: agent.updated_at,
-          status: agent.status,
-          active: agent.active,
-          last_seen_at: agent.last_seen_at,
-          os: agent.os,
-          revoked: agent.revoked,
-          user_id: user.id,
-        });
-        if (agent.agent_logs && agent.agent_logs.length > 0) {
-          statsData.agents.logs.push(...agent.agent_logs);
-        }
+        statsData.agents.metadata.push(agent);
       });
 
       return statsData;
-    }
+    } catch (error: any) {
+      if (error?.response?.status === 401 || error?.response?.status === 404) {
+        return statsData;
+      }
 
-    return statsData;
+      throw error;
+    }
   };
 }

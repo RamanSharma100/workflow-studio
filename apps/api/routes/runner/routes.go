@@ -22,6 +22,11 @@ func RegisterRoutes(api *mux.Router) {
 	protected.HandleFunc("/stream", handler.Stream).Methods(http.MethodGet)
 	protected.HandleFunc("/heartbeat", handler.Heartbeat).Methods(http.MethodPost)
 
+	trigger := api.PathPrefix("/runner").Subrouter()
+	trigger.Use(middleware.ValidateUserToken(db.Pool))
+	trigger.Use(middleware.AttachAgentContext(db.Pool))
+	trigger.HandleFunc("/trigger", handler.Trigger).Methods(http.MethodPost)
+
 	router := api.PathPrefix("/runner").Subrouter()
 	router.HandleFunc(
 		"/init",

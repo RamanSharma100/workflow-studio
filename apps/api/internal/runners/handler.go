@@ -111,6 +111,7 @@ func (h *Handler) Trigger(w http.ResponseWriter, r *http.Request) {
 	payload := map[string]json.RawMessage{
 		"workflow":   req.Workflow,
 		"session_id": req.SessionID,
+		"agent_ids":  req.AgentIDs,
 	}
 
 	err := SendToRunner(runnerId.(string), payload)
@@ -156,8 +157,9 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 			flusher,
 			"register_required",
 			InitRunnerEvent{
-				Type:   "register_required",
-				TempID: tempID,
+				Type:         "register_required",
+				RunnerTempID: tempID,
+				TempID:       tempID,
 			},
 		)
 
@@ -185,8 +187,9 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 				flusher,
 				"logged_in",
 				LoginSuccessEvent{
-					Type:  "logged_in",
-					Token: token,
+					Type:     "logged_in",
+					Token:    token,
+					RunnerID: runnerID,
 				},
 			)
 
@@ -246,13 +249,18 @@ func (h *Handler) Confirm(
 		return
 	}
 
-	if body.TempID == "" && body.RunnerID == "" {
-		http.Error(w, "temp_id or runner_id required", http.StatusBadRequest)
+	tempID := body.RunnerTempID
+	if tempID == "" {
+		tempID = body.TempID
+	}
+
+	if tempID == "" && body.RunnerID == "" {
+		http.Error(w, "runner_temp_id or runner_id required", http.StatusBadRequest)
 		return
 	}
 
 	runnerID := body.RunnerID
-	id := body.TempID
+	id := tempID
 
 	if runnerID == "" {
 		runnerID = fmt.Sprintf(
