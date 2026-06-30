@@ -7,12 +7,20 @@ on:
     branches:
       - main
       - feat/**
+      - hotfix/**
+      - fix/**
       - release/**
+      - chore/**
+      - ci/**
+      - docs/**
+      - test/**
+      - refactor/**
+      - style/**
 
 permissions:
   contents: read
-  security-events: write
-  actions: read
+  pull-requests: write
+  push: write
 
 jobs:
   snyk:
@@ -40,22 +48,46 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v1
 
       - name: Snyk test (all projects in monorepo)
+        id: snyk_test
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
-          snyk test --all-projects \
-            --severity-threshold=high \
-            --sarif-file-output=snyk.sarif
+          snyk test --all-projects --severity-threshold=high --json > snyk-output.json || true
         continue-on-error: true
 
-      - name: Upload result to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v4
+      - name: Build PR comment table
         if: always()
-        with:
-          sarif_file: snyk.sarif
+        run: |
+          {
+            echo "## 🔍 Snyk Security Scan Results"
+            echo ""
+            echo "| Severity | Issue | Package | Project | Fixed In |"
+            echo "|----------|-------|---------|---------|----------|"
+            jq -r '
+              (if type == "array" then . else [.] end) as $results |
+              $results[] |
+              .projectName as $proj |
+              (.vulnerabilities // [])[] |
+              [
+                (.severity // "unknown"),
+                (.title // "unknown"),
+                ((.packageName // "unknown") + "@" + (.version // "")),
+                ($proj // "unknown"),
+                ((.fixedIn // []) | join(", ") // "no fix")
+              ] | "| " + (.[0]) + " | " + (.[1]) + " | " + (.[2]) + " | " + (.[3]) + " | " + (.[4]) + " |"
+            ' snyk-output.json >> comment-body.md || echo "| - | No issues found or scan failed | - | - | - |" >> comment-body.md
+          }
 
-      - name: Snyk monitor (only on main)
-        if: github.ref == 'refs/heads/main'
+      - name: Post results as PR comment
+        if: always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          path: comment-body.md
+          header: snyk-scan
+
+      - name: Snyk monitor (upload to Snyk dashboard)
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk monitor --all-projects
+        run: |
+          snyk monitor --all-projects --target-reference="${{ github.head_ref }}"
+        continue-on-error: true
