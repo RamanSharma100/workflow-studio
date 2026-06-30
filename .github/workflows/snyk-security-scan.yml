@@ -77,25 +77,65 @@ jobs:
       - name: Build PR comment table
         if: github.event_name == 'pull_request'
         run: |
+          CRITICAL=$(jq '[(if type=="array" then . else [.] end)[] | (.vulnerabilities // [])[] | select(.severity=="critical")] | length' snyk-output.json)
+          HIGH=$(jq '[(if type=="array" then . else [.] end)[] | (.vulnerabilities // [])[] | select(.severity=="high")] | length' snyk-output.json)
+          TOTAL=$((CRITICAL + HIGH))
+
           {
-            echo "## 🔍 Snyk Security Scan Results"
+            echo "## 🛡️ Snyk Security Scan"
             echo ""
-            echo "| Severity | Issue | Package | Project | Fixed In |"
-            echo "|----------|-------|---------|---------|----------|"
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "### ✅ No high or critical vulnerabilities found"
+            else
+              echo "### 🔴 $CRITICAL critical &nbsp;&nbsp;|&nbsp;&nbsp; 🟠 $HIGH high &nbsp;&nbsp;|&nbsp;&nbsp; 📦 $TOTAL total issues"
+            fi
+            echo ""
+          } > comment-body.md
+
+          if [ "$TOTAL" -gt 0 ]; then
+            {
+              echo "| Severity | Vulnerability | Package | Project | Fix |"
+              echo "|:---:|:---|:---|:---|:---|"
+            } >> comment-body.md
+
             jq -r '
               (if type == "array" then . else [.] end) as $results |
-              $results[] |
-              .projectName as $proj |
-              (.vulnerabilities // [])[] |
               [
-                (.severity // "unknown"),
-                (.title // "unknown"),
-                ((.packageName // "unknown") + "@" + (.version // "")),
-                ($proj // "unknown"),
-                ((.fixedIn // []) | join(", ") // "no fix")
-              ] | "| " + (.[0]) + " | " + (.[1]) + " | " + (.[2]) + " | " + (.[3]) + " | " + (.[4]) + " |"
-            ' snyk-output.json >> comment-body.md || echo "| - | No issues found or scan failed | - | - | - |" >> comment-body.md
-          }
+                $results[] |
+                .projectName as $proj |
+                (.vulnerabilities // [])[] |
+                {
+                  severity: (.severity // "unknown"),
+                  title: (.title // "unknown"),
+                  pkg: ((.packageName // "unknown") + "@" + (.version // "")),
+                  proj: ($proj // "unknown"),
+                  fixedIn: ((.fixedIn // []) | join(", "))
+                }
+              ]
+              | unique
+              | sort_by(
+                  if .severity == "critical" then 0
+                  elif .severity == "high" then 1
+                  elif .severity == "medium" then 2
+                  else 3 end
+                )
+              | .[]
+              | select(.severity == "critical" or .severity == "high")
+              | "| " +
+                (if .severity == "critical" then "🔴 **Critical**"
+                 elif .severity == "high" then "🟠 **High**"
+                 elif .severity == "medium" then "🟡 Medium"
+                 else "⚪ " + .severity end) +
+                " | " + .title +
+                " | `" + .pkg + "` " +
+                " | " + .proj +
+                " | " + (if .fixedIn == "" then "🚫 _no fix yet_" else "✅ `" + .fixedIn + "`" end) +
+                " |"
+            ' snyk-output.json >> comment-body.md
+
+            echo "" >> comment-body.md
+            echo "<sub>📊 Full results available in your [Snyk dashboard](https://app.snyk.io). Re-runs automatically on new commits.</sub>" >> comment-body.md
+          fi
 
       - name: Post results as PR comment
         if: github.event_name == 'pull_request'
