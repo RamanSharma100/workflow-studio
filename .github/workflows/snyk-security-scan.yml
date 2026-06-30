@@ -5,10 +5,14 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
+      - feat/**
+      - release/**
 
 permissions:
   contents: read
   security-events: write
+  actions: read
 
 jobs:
   snyk:
@@ -45,7 +49,7 @@ jobs:
         continue-on-error: true
 
       - name: Upload result to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: snyk.sarif
