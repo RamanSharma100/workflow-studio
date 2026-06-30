@@ -3,6 +3,8 @@ name: Snyk Security Scan
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches:
 
 permissions:
   contents: read
@@ -31,9 +33,7 @@ jobs:
           go-version: 'stable'
 
       - name: Set up Rust
-        uses: actions/setup-rust@v1
-        with:
-          rust-version: 'stable'
+        uses: actions-rust-lang/setup-rust-toolchain@v1
 
       - name: Snyk test (all projects in monorepo)
         env:
