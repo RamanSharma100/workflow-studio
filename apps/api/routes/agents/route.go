@@ -3,6 +3,7 @@ package routes_agents
 import (
 	"server/db"
 	"server/internal/agents"
+	"server/middleware"
 
 	"github.com/gorilla/mux"
 )
@@ -10,6 +11,8 @@ import (
 func RegisterRoutes(api *mux.Router) {
 
 	router := api.PathPrefix("/agents").Subrouter()
+
+	router.Use(middleware.ValidateRunnerToken(db.Pool))
 
 	agentRepo := agents.NewRepository(db.Pool)
 

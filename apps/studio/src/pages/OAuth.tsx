@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useEffect } from 'react';
 import {
   FaSpinner,
   FaCircleCheck,
@@ -17,30 +18,34 @@ import {
 import useAuth from '../hooks/useAuth';
 import useToast from '../hooks/useToast';
 
+interface RunnerConfirmResponse {
+  message: string;
+  runner_id: string;
+}
+
 const OAuthPage = () => {
   const { isAuthenticated, isLoading, session } = useAuth();
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
-  const [loading, setLoading] = useState<boolean>(false);
-  const [success, setSuccess] = useState<{
-    message: string;
-    runner_id: string;
-    status: 'success';
-  }>();
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState<RunnerConfirmResponse | null>(null);
   const { success: successMessage, error } = useToast();
 
   const runnerId = searchParams.get('runner_id');
   const tempRunnerId = searchParams.get('runner_temp_id');
-
   const navigate = useNavigate();
 
   const handleRunnerAuth = async () => {
     if (!runnerId && !tempRunnerId) return;
     setLoading(true);
     try {
-      const response = await axios.post(
+      const payload = runnerId
+        ? { runner_id: runnerId }
+        : { runner_temp_id: tempRunnerId };
+
+      const response = await axios.post<RunnerConfirmResponse>(
         `${import.meta.env.VITE_APP_BACKEND_URL}/api/runner/confirm`,
-        { runner_id: runnerId || '', runner_temp_id: tempRunnerId || '' },
+        payload,
         {
           headers: {
             'Content-Type': 'application/json',
@@ -50,15 +55,15 @@ const OAuthPage = () => {
       );
 
       if (response.status === 200) {
-        setSuccess({
-          message: response.data.message,
-          runner_id: response.data.runner_id,
-          status: 'success',
-        });
+        setSuccess(response.data);
         successMessage(response.data.message);
       }
     } catch (err) {
-      error('Failed to authenticate runner');
+      const message =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : 'Failed to authenticate runner';
+      error(message);
       console.error('Error during runner authentication:', err);
     } finally {
       setLoading(false);
@@ -67,13 +72,14 @@ const OAuthPage = () => {
 
   useEffect(() => {
     if (!isAuthenticated && !isLoading) {
-      navigate(`/login?redirect=${pathname}`, { replace: true });
+      navigate(`/login?redirect=${encodeURIComponent(pathname)}`, {
+        replace: true,
+      });
     }
   }, [isAuthenticated, isLoading, navigate, pathname]);
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-[#050505] p-6 relative overflow-hidden">
-      {/* Dynamic Background */}
       <div className="absolute top-1/4 -left-20 w-96 h-96 bg-primary-600/20 rounded-full blur-[120px] animate-pulse" />
       <div className="absolute bottom-1/4 -right-20 w-96 h-96 bg-purple-600/20 rounded-full blur-[120px] animate-pulse delay-700" />
 
@@ -131,6 +137,7 @@ const OAuthPage = () => {
             <button
               onClick={handleRunnerAuth}
               disabled={loading}
+              aria-busy={loading}
               className={clsx(
                 'w-full flex items-center justify-center gap-3 py-5 rounded-2xl font-black uppercase tracking-[0.2em] text-[11px] transition-all duration-300 shadow-xl active:scale-[0.98]',
                 loading
@@ -138,7 +145,10 @@ const OAuthPage = () => {
                   : 'bg-primary-600 hover:bg-primary-500 text-white shadow-primary-600/20 border-t border-white/20',
               )}>
               {loading ? (
-                <FaSpinner className="animate-spin text-lg" />
+                <FaSpinner
+                  className="animate-spin text-lg"
+                  aria-hidden="true"
+                />
               ) : (
                 <>
                   Authorize Runner <FaArrowRight />
@@ -151,7 +161,9 @@ const OAuthPage = () => {
             </p>
           </div>
         ) : (
-          <div className="p-6 bg-red-500/10 border border-red-500/20 rounded-2xl text-center">
+          <div
+            className="p-6 bg-red-500/10 border border-red-500/20 rounded-2xl text-center"
+            role="alert">
             <p className="text-red-400 font-bold text-sm">
               No runner credentials found in request.
             </p>

@@ -20,7 +20,7 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 
 func (repo *Repository) Create(
 	ctx context.Context,
-	userID string,
+	RunnerID string,
 	req CreateAgentDTO,
 ) (*Agent, error) {
 
@@ -52,12 +52,12 @@ func (repo *Repository) Create(
 			created_at,
 			updated_at
 		`,
-		userID,
+		RunnerID,
 		req.Name,
 		req.OS,
 	).Scan(
 		&agent.ID,
-		&agent.UserID,
+		&agent.RunnerID,
 		&agent.Name,
 		&agent.OS,
 		&agent.Active,
@@ -78,7 +78,7 @@ func (repo *Repository) Create(
 
 func (repo *Repository) List(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 ) ([]Agent, error) {
 
 	rows, err := repo.db.Query(
@@ -86,7 +86,7 @@ func (repo *Repository) List(
 		`
 		SELECT
 			id,
-			user_id,
+			runner_id,
 			name,
 			os,
 			active,
@@ -97,10 +97,10 @@ func (repo *Repository) List(
 			created_at,
 			updated_at
 		FROM agents
-		WHERE user_id = $1
+		WHERE runner_id = $1
 		ORDER BY created_at DESC
 		`,
-		userID,
+		runnerID,
 	)
 
 	if err != nil {
@@ -117,7 +117,7 @@ func (repo *Repository) List(
 
 		err := rows.Scan(
 			&agent.ID,
-			&agent.UserID,
+			&agent.RunnerID,
 			&agent.Name,
 			&agent.OS,
 			&agent.Active,
@@ -141,7 +141,7 @@ func (repo *Repository) List(
 
 func (repo *Repository) Get(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 	id string,
 ) (*Agent, error) {
 
@@ -152,7 +152,7 @@ func (repo *Repository) Get(
 		`
 		SELECT
 			id,
-			user_id,
+			runner_id,
 			name,
 			os,
 			active,
@@ -164,13 +164,13 @@ func (repo *Repository) Get(
 			updated_at
 		FROM agents
 		WHERE id = $1
-		AND user_id = $2
+		AND runner_id = $2
 		`,
 		id,
-		userID,
+		runnerID,
 	).Scan(
 		&agent.ID,
-		&agent.UserID,
+		&agent.RunnerID,
 		&agent.Name,
 		&agent.OS,
 		&agent.Active,
@@ -196,7 +196,7 @@ func (repo *Repository) Get(
 
 func (repo *Repository) Update(
 	ctx context.Context,
-	userID string,
+	RunnerID string,
 	id string,
 	req UpdateAgentDTO,
 ) (*Agent, error) {
@@ -228,13 +228,13 @@ func (repo *Repository) Update(
 			updated_at
 		`,
 		id,
-		userID,
+		RunnerID,
 		req.Name,
 		req.OS,
 		req.Active,
 	).Scan(
 		&agent.ID,
-		&agent.UserID,
+		&agent.RunnerID,
 		&agent.Name,
 		&agent.OS,
 		&agent.Active,

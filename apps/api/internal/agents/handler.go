@@ -28,10 +28,10 @@ func (h *Handler) List(
 	r *http.Request,
 ) {
 
-	userID, ok := r.Context().
-		Value(middleware.ContextKey("userID")).(string)
+	runnerID, ok := r.Context().
+		Value(middleware.ContextKey("runnerID")).(string)
 
-	if !ok || userID == "" {
+	if !ok || runnerID == "" {
 		http.Error(
 			w,
 			"unauthorized",
@@ -42,7 +42,7 @@ func (h *Handler) List(
 
 	agents, err := h.service.List(
 		r.Context(),
-		userID,
+		runnerID,
 	)
 
 	if err != nil {
@@ -67,10 +67,10 @@ func (h *Handler) Get(
 	r *http.Request,
 ) {
 
-	userID, ok := r.Context().
-		Value(middleware.ContextKey("userID")).(string)
+	runnerID, ok := r.Context().
+		Value(middleware.ContextKey("runnerID")).(string)
 
-	if !ok || userID == "" {
+	if !ok || runnerID == "" {
 		http.Error(
 			w,
 			"unauthorized",
@@ -83,12 +83,11 @@ func (h *Handler) Get(
 
 	agent, err := h.service.Get(
 		r.Context(),
-		userID,
+		runnerID,
 		id,
 	)
 
 	if err != nil {
-
 		if err.Error() == "agent not found" {
 			http.Error(
 				w,
@@ -107,10 +106,7 @@ func (h *Handler) Get(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
+	w.Header().Set("Content-Type", "application/json")
 
 	json.NewEncoder(w).Encode(agent)
 }
@@ -120,10 +116,10 @@ func (h *Handler) Create(
 	r *http.Request,
 ) {
 
-	userID, ok := r.Context().
-		Value(middleware.ContextKey("userID")).(string)
+	runnerID, ok := r.Context().
+		Value(middleware.ContextKey("runnerID")).(string)
 
-	if !ok || userID == "" {
+	if !ok || runnerID == "" {
 		http.Error(
 			w,
 			"unauthorized",
@@ -145,7 +141,7 @@ func (h *Handler) Create(
 
 	agent, err := h.service.Create(
 		r.Context(),
-		userID,
+		runnerID,
 		req,
 	)
 
@@ -173,10 +169,10 @@ func (h *Handler) Update(
 	r *http.Request,
 ) {
 
-	userID, ok := r.Context().
-		Value(middleware.ContextKey("userID")).(string)
+	runnerID, ok := r.Context().
+		Value(middleware.ContextKey("runnerID")).(string)
 
-	if !ok || userID == "" {
+	if !ok || runnerID == "" {
 		http.Error(
 			w,
 			"unauthorized",
@@ -200,7 +196,7 @@ func (h *Handler) Update(
 
 	agent, err := h.service.Update(
 		r.Context(),
-		userID,
+		runnerID,
 		id,
 		req,
 	)
@@ -237,10 +233,10 @@ func (h *Handler) Delete(
 	r *http.Request,
 ) {
 
-	userID, ok := r.Context().
-		Value(middleware.ContextKey("userID")).(string)
+	runnerID, ok := r.Context().
+		Value(middleware.ContextKey("runnerID")).(string)
 
-	if !ok || userID == "" {
+	if !ok || runnerID == "" {
 		http.Error(
 			w,
 			"unauthorized",
@@ -253,12 +249,11 @@ func (h *Handler) Delete(
 
 	err := h.service.Delete(
 		r.Context(),
-		userID,
+		runnerID,
 		id,
 	)
 
 	if err != nil {
-
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(
 				w,

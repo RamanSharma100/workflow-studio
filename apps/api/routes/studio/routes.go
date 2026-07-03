@@ -19,7 +19,7 @@ func RegisterRoutes(
 
 	router.Handle(
 		"/workflow/status",
-		middleware.ValidateAgentToken(db.Pool)(
+		middleware.ValidateRunnerToken(db.Pool)(
 			http.HandlerFunc(
 				module.Handler.WorkflowStatusHandler,
 			),

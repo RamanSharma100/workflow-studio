@@ -8,9 +8,9 @@ import (
 )
 
 var (
-	UserJWTSecret  []byte
-	AgentJWTSecret []byte
-	Once           sync.Once
+	UserJWTSecret   []byte
+	RunnerJWTSecret []byte
+	Once            sync.Once
 )
 
 func LoadSecrets() error {
@@ -30,14 +30,14 @@ func LoadSecrets() error {
 			UserJWTSecret = []byte(userSecret)
 		}
 
-		agentSecret := os.Getenv("AGENT_JWT_SECRET")
-		if agentSecret == "" {
-			err = errors.New("AGENT_JWT_SECRET not set")
+		runnerSecret := os.Getenv("RUNNER_JWT_SECRET")
+		if runnerSecret == "" {
+			err = errors.New("RUNNER_JWT_SECRET not set")
 			return
 		}
 
-		AgentJWTSecret = []byte(agentSecret)
+		RunnerJWTSecret = []byte(runnerSecret)
 	})
-	
+
 	return err
 }

@@ -9,7 +9,7 @@ import {
   FiSettings,
   FiUser,
 } from 'react-icons/fi';
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { IoMdClose } from 'react-icons/io';
 
 import type { ReactNode } from 'react';
@@ -92,11 +92,11 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
 
   const activeNavItem = navItems.find((item) => item.active);
 
-  useEffect(() => {
-    if (!isMobile && !isTablet) {
-      setSidebarOpen(!pathname.startsWith(navItems[1].href!));
-    }
-  }, [pathname, isMobile, isTablet, navItems]);
+  // useEffect(() => {
+  //   if (!isMobile && !isTablet) {
+  //     setSidebarOpen(!pathname.startsWith(navItems[1].href!));
+  //   }
+  // }, [pathname, isMobile, isTablet, navItems]);
 
   return (
     <div

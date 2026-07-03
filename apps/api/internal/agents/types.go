@@ -4,7 +4,7 @@ import "time"
 
 type Agent struct {
 	ID           string     `json:"id" db:"id"`
-	UserID       string     `json:"user_id" db:"user_id"`
+	RunnerID     string     `json:"runner_id" db:"runner_id"`
 	Name         string     `json:"name" db:"name"`
 	OS           []string   `json:"os" db:"os"`
 	Active       bool       `json:"active" db:"active"`

@@ -18,7 +18,7 @@ func getAgentID(ctx context.Context, db *pgxpool.Pool, userID string) (string, e
 	return agentID, err
 }
 
-func AttachAgentContext(db *pgxpool.Pool) func(http.Handler) http.Handler {
+func AttachRunnerContext(db *pgxpool.Pool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
@@ -28,10 +28,11 @@ func AttachAgentContext(db *pgxpool.Pool) func(http.Handler) http.Handler {
 				return
 			}
 
-			agentID, err := getAgentID(r.Context(), db, userID)
+			runnerID, err := getAgentID(r.Context(), db, userID)
 
-			if err == nil && agentID != "" {
-				ctx := context.WithValue(r.Context(), AgentIDKey, agentID)
+			if err == nil && runnerID != "" {
+				ctx := context.WithValue(r.Context(), RunnerIDKey, runnerID)
+				ctx = context.WithValue(ctx, UserIDKey, userID)
 				r = r.WithContext(ctx)
 			}
 

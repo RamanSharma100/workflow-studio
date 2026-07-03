@@ -42,12 +42,12 @@ func (s *Service) Create(
 
 func (s *Service) List(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 ) ([]AgentDTO, error) {
 
 	agents, err := s.repository.List(
 		ctx,
-		userID,
+		runnerID,
 	)
 
 	if err != nil {
