@@ -12,7 +12,7 @@ func RegisterRoutes(api *mux.Router) {
 
 	router := api.PathPrefix("/agents").Subrouter()
 
-	router.Use(middleware.ValidateRunnerToken(db.Pool))
+	router.Use(middleware.ValidateUserToken(db.Pool))
 
 	agentRepo := agents.NewRepository(db.Pool)
 

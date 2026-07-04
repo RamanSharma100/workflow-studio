@@ -7,13 +7,15 @@ import (
 
 func ValidateCreateAgent(req CreateAgentDTO) error {
 	req.Name = strings.TrimSpace(req.Name)
+	req.Description = strings.TrimSpace(req.Description)
+	req.Type = strings.TrimSpace(req.Type)
 
 	if req.Name == "" {
 		return errors.New("name is required")
 	}
 
-	if len(req.OS) == 0 {
-		return errors.New("at least one os is required")
+	if req.Type == "" {
+		req.Type = "standard"
 	}
 
 	return nil
@@ -28,8 +30,8 @@ func ValidateUpdateAgent(req UpdateAgentDTO) error {
 		}
 	}
 
-	if req.OS != nil && len(req.OS) == 0 {
-		return errors.New("invalid os list")
+	if req.Description != nil {
+		*req.Description = strings.TrimSpace(*req.Description)
 	}
 
 	return nil

@@ -102,7 +102,7 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
             },
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
-                // If we get an EOF and we were waiting for authentication, retry with the agent_id
+                // If we get an EOF and we were waiting for authentication, retry with the runnerid
                 if err.to_string().contains("eof") || err.to_string().contains("EOF") {
                     if waiting_for_auth && current_runner_id.is_some() {
                         println!("🔄 Poolection closed during auth, retrying with runner_id...");

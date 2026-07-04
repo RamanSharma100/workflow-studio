@@ -3,9 +3,12 @@ import type { UseAPIReturn } from '@/hooks/useAPI';
 export type AgentSummary = {
   id: string;
   name: string;
-  os: string[];
-  active: boolean;
-  revoked: boolean;
+  description: string;
+  type: string;
+  status: string;
+  enabled: boolean;
+  capabilities: unknown[];
+  metadata: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 };
@@ -44,13 +47,13 @@ export class DashboardService {
       statsData.agents.total = agents.length;
 
       agents.forEach((agent) => {
-        if (agent.active) {
+        if (agent.enabled && agent.status !== 'revoked') {
           statsData.agents.active += 1;
         } else {
           statsData.agents.inactive += 1;
         }
 
-        if (agent.active && !agent.revoked) {
+        if (agent.status === 'online' && agent.enabled) {
           statsData.agents.online += 1;
         }
 

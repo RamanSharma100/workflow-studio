@@ -20,7 +20,8 @@ type AgentFormValues = z.infer<typeof agentFormSchema>;
 
 const defaultValues: AgentFormValues = {
   name: '',
-  os: 'windows',
+  description: '',
+  type: 'standard',
 };
 
 const formatDate = (value?: string | null) => {
@@ -54,14 +55,12 @@ const Agents = () => {
 
   const createMutation = useMutation({
     mutationFn: async (values: AgentFormValues) => {
-      const os = values.os
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter(Boolean);
-
       return await api.post('/agents', {
         name: values.name.trim(),
-        os: os.length > 0 ? os : ['windows'],
+        description: values.description?.trim() || '',
+        type: values.type.trim() || 'standard',
+        capabilities: [],
+        metadata: {},
       });
     },
     onSuccess: () => {
@@ -79,7 +78,7 @@ const Agents = () => {
   const toggleMutation = useMutation({
     mutationFn: async (agent: AgentDTO) => {
       return await api.put(`/agents/${agent.id}`, {
-        active: !agent.active,
+        enabled: !agent.enabled,
       });
     },
     onSuccess: () => {
@@ -110,7 +109,7 @@ const Agents = () => {
 
   const stats = useMemo(() => {
     const active = agents.filter(
-      (agent) => agent.active && !agent.revoked,
+      (agent) => agent.enabled && agent.status !== 'revoked',
     ).length;
     const offline = agents.length - active;
 
@@ -202,12 +201,14 @@ const Agents = () => {
                 />
 
                 <Field
-                  name="os"
-                  label="Execution environments"
+                  name="description"
+                  label="Description"
                   type="textarea"
-                  placeholder="windows, linux, macos"
+                  placeholder="Short note about what this agent does"
                   rows={3}
                 />
+
+                <Field name="type" label="Agent type" placeholder="standard" />
 
                 <div className="rounded-2xl border border-dashed border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100">
                   The runner stays connected once. Agents are created and loaded
@@ -286,11 +287,8 @@ const Agents = () => {
             ) : (
               <div className="mt-6 space-y-4">
                 {agents.map((agent) => {
-                  const statusLabel = agent.revoked
-                    ? 'revoked'
-                    : agent.active
-                      ? 'online'
-                      : 'offline';
+                  const statusLabel =
+                    agent.status || (agent.enabled ? 'online' : 'offline');
 
                   return (
                     <div
@@ -305,7 +303,7 @@ const Agents = () => {
                             <span
                               className={clsx(
                                 'rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em]',
-                                agent.active && !agent.revoked
+                                agent.enabled && agent.status !== 'revoked'
                                   ? 'bg-green-500/10 text-green-600 dark:text-green-300'
                                   : 'bg-gray-500/10 text-gray-500 dark:text-gray-400',
                               )}>
@@ -314,13 +312,21 @@ const Agents = () => {
                           </div>
 
                           <div className="flex flex-wrap gap-2">
-                            {agent.os?.map((os) => (
-                              <span
-                                key={`${agent.id}-${os}`}
-                                className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-                                {os}
+                            {agent.capabilities?.length ? (
+                              agent.capabilities.map((capability, index) => (
+                                <span
+                                  key={`${agent.id}-${index}`}
+                                  className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                  {typeof capability === 'string'
+                                    ? capability
+                                    : JSON.stringify(capability)}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                {agent.type || 'standard'}
                               </span>
-                            ))}
+                            )}
                           </div>
 
                           <div className="grid grid-cols-1 gap-3 text-sm text-gray-500 dark:text-gray-400 sm:grid-cols-2">
@@ -345,12 +351,12 @@ const Agents = () => {
 
                         <div className="flex items-center gap-2 self-start">
                           <Button
-                            variant={agent.active ? 'outline' : 'primary'}
+                            variant={agent.enabled ? 'outline' : 'primary'}
                             size="sm"
                             onClick={() => toggleMutation.mutate(agent)}
                             loading={toggleMutation.isPending}
                             className="flex items-center gap-2">
-                            {agent.active ? 'Pause' : 'Activate'}
+                            {agent.enabled ? 'Pause' : 'Activate'}
                           </Button>
                           <Button
                             variant="danger"

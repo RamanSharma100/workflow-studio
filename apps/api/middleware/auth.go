@@ -150,27 +150,29 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 				return
 			}
 
-			// // TODO: Clean this up lateron to new middleware
-			// var agentID string
-			// // Route exclusion list (don't require an existing agent to register a new one)
-			// isConfirmRoute := strings.Contains(r.URL.Path, "/agent/confirm") || strings.Contains(r.URL.Path, "/agent/init")
+			var onlineRunner string
 
-			// if !isConfirmRoute {
-			// 	err = db.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&agentID)
-			// 	if err != nil {
-			// 		if err == pgx.ErrNoRows {
-			// 			// It's okay if no agent is found yet, the user can still use the studio!
-			// 			fmt.Println("⚠️ No active agent record for user ID:", userID)
-			// 		} else {
-			// 			fmt.Println("❌ Database error during agent check:", err)
-			// 			http.Error(w, "Database error", http.StatusInternalServerError)
-			// 			return
-			// 		}
-			// 	}
-			// }
+			err = db.QueryRow(r.Context(), `
+				SELECT name FROM runners 
+				WHERE user_id=$1 AND revoked=false AND status='online'
+				LIMIT 1
+			`, userID).Scan(&onlineRunner)
+
+			if err != nil {
+				log.Printf("Database error: %v", err)
+				http.Error(w, "server error", http.StatusInternalServerError)
+				return
+			}
+
+			if onlineRunner == "" {
+				log.Printf("No online runner found for user: %s", userID)
+				http.Error(w, "No online runner found", http.StatusUnauthorized)
+				return
+			}
 
 			ctx := r.Context()
 			ctx = context.WithValue(ctx, ContextKey(UserIDKey), userID)
+			ctx = context.WithValue(ctx, ContextKey(RunnerIDKey), onlineRunner)
 			r = r.WithContext(ctx)
 
 			h.ServeHTTP(w, r)

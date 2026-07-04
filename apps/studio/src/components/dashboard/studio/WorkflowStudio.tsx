@@ -55,7 +55,7 @@ const WorkflowStudio = () => {
   }, [nodes]);
 
   useEffect(() => {
-    const sse = new EventSource('http://localhost:8080/api/studio/stream');
+    const sse = new EventSource('http://localhost:4000/api/studio/stream');
 
     sse.onmessage = (event) => {
       try {

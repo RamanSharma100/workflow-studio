@@ -12,16 +12,16 @@ create table public.users (
 
 create table public.agents (
   id uuid not null default gen_random_uuid (),
-  user_id uuid not null references public.users(id) on delete cascade,
+  runner_id uuid not null references public.users(id) on delete cascade,
   name text not null,
-  os text[] not null default '{windows}'::text[],
-  active boolean not null default true,
+  description text not null default ''::text,
+  type text not null default 'standard'::text,
+  status text not null default 'offline'::text,
+  enabled boolean not null default true,
+  capabilities jsonb not null default '[]'::jsonb,
+  metadata jsonb not null default '{}'::jsonb,
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
-  token_hash text unique,
-  expires_at timestamp with time zone,
-  revoked boolean default false,
-  refresh_token text,
   constraint agents_pkey primary key (id)
 ) TABLESPACE pg_default;
 

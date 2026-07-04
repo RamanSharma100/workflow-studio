@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 type Service struct {
@@ -19,7 +20,7 @@ func NewService(
 
 func (s *Service) Create(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 	req CreateAgentDTO,
 ) (*AgentDTO, error) {
 
@@ -29,7 +30,7 @@ func (s *Service) Create(
 
 	agent, err := s.repository.Create(
 		ctx,
-		userID,
+		runnerID,
 		req,
 	)
 
@@ -68,13 +69,13 @@ func (s *Service) List(
 
 func (s *Service) Get(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 	id string,
 ) (*AgentDTO, error) {
 
 	agent, err := s.repository.Get(
 		ctx,
-		userID,
+		runnerID,
 		id,
 	)
 
@@ -91,7 +92,7 @@ func (s *Service) Get(
 
 func (s *Service) Update(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 	id string,
 	req UpdateAgentDTO,
 ) (*AgentDTO, error) {
@@ -102,7 +103,7 @@ func (s *Service) Update(
 
 	agent, err := s.repository.Update(
 		ctx,
-		userID,
+		runnerID,
 		id,
 		req,
 	)
@@ -120,25 +121,28 @@ func (s *Service) Update(
 
 func (s *Service) Delete(
 	ctx context.Context,
-	userID string,
+	runnerID string,
 	id string,
 ) error {
 
 	return s.repository.Delete(
 		ctx,
-		userID,
+		runnerID,
 		id,
 	)
 }
 
 func ToDTO(agent *Agent) *AgentDTO {
 	return &AgentDTO{
-		ID:        agent.ID,
-		Name:      agent.Name,
-		OS:        agent.OS,
-		Active:    agent.Active,
-		Revoked:   agent.Revoked,
-		CreatedAt: agent.CreatedAt.Format("2006-01-02 15:04:05"),
-		UpdatedAt: agent.UpdatedAt.Format("2006-01-02 15:04:05"),
+		ID:           agent.ID,
+		Name:         agent.Name,
+		Description:  agent.Description,
+		Type:         agent.Type,
+		Status:       agent.Status,
+		Enabled:      agent.Enabled,
+		Capabilities: agent.Capabilities,
+		Metadata:     agent.Metadata,
+		CreatedAt:    agent.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:    agent.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

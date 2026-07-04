@@ -3,48 +3,58 @@ package agents
 import "time"
 
 type Agent struct {
-	ID           string     `json:"id" db:"id"`
-	RunnerID     string     `json:"runner_id" db:"runner_id"`
-	Name         string     `json:"name" db:"name"`
-	OS           []string   `json:"os" db:"os"`
-	Active       bool       `json:"active" db:"active"`
-	TokenHash    *string    `json:"-" db:"token_hash"`
-	RefreshToken *string    `json:"-" db:"refresh_token"`
-	ExpiresAt    *time.Time `json:"expires_at,omitempty" db:"expires_at"`
-	Revoked      bool       `json:"revoked" db:"revoked"`
-	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at"`
+	ID           string                 `json:"id" db:"id"`
+	RunnerID     string                 `json:"runner_id" db:"runner_id"`
+	Name         string                 `json:"name" db:"name"`
+	Description  string                 `json:"description" db:"description"`
+	Type         string                 `json:"type" db:"type"`
+	Status       string                 `json:"status" db:"status"`
+	Enabled      bool                   `json:"enabled" db:"enabled"`
+	Capabilities []any                  `json:"capabilities" db:"capabilities"`
+	Metadata     map[string]interface{} `json:"metadata" db:"metadata"`
+	CreatedAt    time.Time              `json:"created_at" db:"created_at"`
+	UpdatedAt    time.Time              `json:"updated_at" db:"updated_at"`
 }
 
 type CreateAgentRequest struct {
-	Name string   `json:"name"`
-	OS   []string `json:"os"`
+	Name         string                 `json:"name"`
+	Description  string                 `json:"description,omitempty"`
+	Type         string                 `json:"type,omitempty"`
+	Enabled      *bool                  `json:"enabled,omitempty"`
+	Capabilities []any                  `json:"capabilities,omitempty"`
+	Metadata     map[string]interface{} `json:"metadata,omitempty"`
 }
 
 type UpdateAgentRequest struct {
-	Name   *string  `json:"name,omitempty"`
-	OS     []string `json:"os,omitempty"`
-	Active *bool    `json:"active,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Enabled     *bool   `json:"enabled,omitempty"`
 }
 
 type AgentResponse struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	OS        []string  `json:"os"`
-	Active    bool      `json:"active"`
-	Revoked   bool      `json:"revoked"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           string                 `json:"id"`
+	Name         string                 `json:"name"`
+	Description  string                 `json:"description"`
+	Type         string                 `json:"type"`
+	Status       string                 `json:"status"`
+	Enabled      bool                   `json:"enabled"`
+	Capabilities []any                  `json:"capabilities"`
+	Metadata     map[string]interface{} `json:"metadata"`
+	CreatedAt    time.Time              `json:"created_at"`
+	UpdatedAt    time.Time              `json:"updated_at"`
 }
 
 func (a *Agent) ToResponse() AgentResponse {
 	return AgentResponse{
-		ID:        a.ID,
-		Name:      a.Name,
-		OS:        a.OS,
-		Active:    a.Active,
-		Revoked:   a.Revoked,
-		CreatedAt: a.CreatedAt,
-		UpdatedAt: a.UpdatedAt,
+		ID:           a.ID,
+		Name:         a.Name,
+		Description:  a.Description,
+		Type:         a.Type,
+		Status:       a.Status,
+		Enabled:      a.Enabled,
+		Capabilities: a.Capabilities,
+		Metadata:     a.Metadata,
+		CreatedAt:    a.CreatedAt,
+		UpdatedAt:    a.UpdatedAt,
 	}
 }

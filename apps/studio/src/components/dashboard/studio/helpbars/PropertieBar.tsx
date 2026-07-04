@@ -20,6 +20,7 @@ import UtilityDomainProperties from './properties/UtilityProperties';
 import clsx from 'clsx';
 import PropertyItem from './properties/PropertyItem';
 import useAPI from '@/hooks/useAPI';
+import type { AgentDTO } from '../agents/schema';
 
 type PropertySectionProps = {
   title: string;
@@ -68,7 +69,7 @@ const PropertiesBar = () => {
 
   const nodes = workflow.steps;
 
-  const { data: agents = [], isLoading: agentsLoading } = useQuery({
+  const { data: agents = [], isLoading: agentsLoading } = useQuery<AgentDTO[]>({
     queryKey: ['workflow-agent-targets'],
     queryFn: async () => {
       const result = await api.get('/agents');
@@ -114,7 +115,10 @@ const PropertiesBar = () => {
     [selectedNode, nodes, dispatch],
   );
 
-  const selectedAgentIds = workflow.settings?.agentIds || [];
+  const selectedAgentIds = useMemo(
+    () => workflow.settings?.agentIds || [],
+    [workflow.settings?.agentIds],
+  );
 
   const toggleAgentTarget = useCallback(
     (agentId: string) => {
@@ -195,9 +199,10 @@ const PropertiesBar = () => {
               No agents available. Create one from the Agents page.
             </p>
           ) : (
-            agents.map((agent: any) => {
+            agents.map((agent) => {
               const isSelected = selectedAgentIds.includes(agent.id);
-              const disabled = agent.revoked || agent.active === false;
+              const disabled =
+                agent.status === 'revoked' || agent.enabled === false;
 
               return (
                 <label
@@ -212,7 +217,7 @@ const PropertiesBar = () => {
                   <div className="min-w-0">
                     <div className="font-semibold truncate">{agent.name}</div>
                     <div className="text-[11px] uppercase tracking-wider text-gray-400">
-                      {agent.os?.join(', ') || 'any os'}
+                      {agent.type || 'standard'}
                     </div>
                   </div>
                   <input
