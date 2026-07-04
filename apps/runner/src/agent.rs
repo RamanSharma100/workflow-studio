@@ -13,6 +13,7 @@ pub async fn execute_workflow(
     Json(req): Json<RunReq>,
     api_url: &str,
     token: &str,
+    runner_id: &str,
     agent_id: &str,
 ) -> Json<RunRes> {
 
@@ -56,6 +57,7 @@ pub async fn execute_workflow(
         send_status(
             api_url,
             token,
+            runner_id,
             agent_id,
             &workflow_id,
             &step.id,
@@ -109,6 +111,7 @@ pub async fn execute_workflow(
                 send_status(
                     api_url,
                     token,
+                    runner_id,
                     agent_id,
                     &workflow_id,
                     &step.id,
@@ -133,6 +136,7 @@ pub async fn execute_workflow(
                 send_status(
                     api_url,
                     token,
+                    runner_id,
                     agent_id,
                     &workflow_id,
                     &step.id,
@@ -154,6 +158,7 @@ pub async fn execute_workflow(
 async fn send_status(
     api_url: &str,
     token: &str,
+    runner_id: &str,
     agent_id: &str,
     workflow_id: &str,
     step_id: &str,
@@ -168,6 +173,7 @@ async fn send_status(
     );
 
     let payload = json!({
+        "runner_id": runner_id,
         "agent_id": agent_id,
         "workflow_id": workflow_id,
         "step_id": step_id,

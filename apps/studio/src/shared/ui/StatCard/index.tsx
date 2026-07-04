@@ -38,7 +38,7 @@ const StatCard = ({
           <div className="w-full">
             {titleLink ? (
               <div className="text-sm w-full font-medium text-gray-600 dark:text-gray-400 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center text-nowrap gap-2">
                   {icon}
                   <span>{title}</span>
                 </div>
@@ -46,7 +46,7 @@ const StatCard = ({
                   <Button
                     href={titleLink?.href}
                     variant="link"
-                    className="hover:underline text-sm">
+                    className="hover:underline text-nowrap text-sm">
                     {titleLink?.label}
                   </Button>
                 </div>

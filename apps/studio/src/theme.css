@@ -1,9 +1,20 @@
 :root {
-    /* Brand Colors */
-    --color-primary: #7C3AED;
-    /* violet-600 */
-    --color-primary-hover: #5B21B6;
-    /* violet-800 */
+    /* Brand Colors — Primary Scale (violet) */
+    --color-primary-50: #f5f3ff;
+    --color-primary-100: #ede9fe;
+    --color-primary-200: #ddd6fe;
+    --color-primary-300: #c4b5fd;
+    --color-primary-400: #a78bfa;
+    --color-primary-500: #8b5cf6;
+    --color-primary-600: #7c3aed;
+    --color-primary-700: #6d28d9;
+    --color-primary-800: #5b21b6;
+    --color-primary-900: #4c1d95;
+
+    /* Kept for backwards compatibility with existing usages */
+    --color-primary: var(--color-primary-600);
+    --color-primary-hover: var(--color-primary-800);
+
     --color-accent: #EC4899;
     /* pink-500 */
     --color-accent-2: #3B82F6;

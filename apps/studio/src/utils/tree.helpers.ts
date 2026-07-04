@@ -1,10 +1,10 @@
 export class TreeArrayHelpers {
   static findIndexRecursive = <
     T extends { id: S; parentId?: S; children?: T[] },
-    S extends string | number | undefined = string
+    S extends string | number | undefined = string,
   >(
     nodes: T[],
-    currentId: S
+    currentId: S,
   ): number[] => {
     const path: number[] = [];
     for (let i = 0; i < nodes.length; i++) {
@@ -16,7 +16,7 @@ export class TreeArrayHelpers {
       if (node.children) {
         const childPath = TreeArrayHelpers.findIndexRecursive(
           node.children,
-          node.id
+          node.id,
         );
         if (childPath.length > 0) {
           path.push(i);
@@ -30,20 +30,20 @@ export class TreeArrayHelpers {
 
   static findIndex = <
     T extends { id: S; parentId?: S; children?: T[] },
-    S extends string | number | undefined = string
+    S extends string | number | undefined = string,
   >(
     tree: T[],
-    id: S
+    id: S,
   ): number[] => {
     return TreeArrayHelpers.findIndexRecursive(tree, id);
   };
 
   static findNode = <
     T extends { id: S; children?: T[] },
-    S extends string | number | undefined = string
+    S extends string | number | undefined = string,
   >(
     nodes: T[],
-    id: S
+    id: S,
   ): T | undefined => {
     for (const node of nodes) {
       if (node.id === id) {
@@ -61,10 +61,10 @@ export class TreeArrayHelpers {
 
   static findNodeByIndex = <
     T extends { id: S; children?: T[] },
-    S extends string | number | undefined = string
+    S extends string | number | undefined = string,
   >(
     nodes: T[],
-    index: number[]
+    index: number[],
   ): T | undefined => {
     let currentNodes = nodes;
     for (const idx of index) {
@@ -86,20 +86,20 @@ export class TreeArrayHelpers {
 
   static findNodeById = <
     T extends { id: S },
-    S extends string | number | undefined = string
+    S extends string | number | undefined = string,
   >(
     nodes: T[],
-    id: S
+    id: S,
   ) => {
     return TreeArrayHelpers.findNode(nodes, id);
   };
 
   static addNode = <
     T extends { id: S; parentId?: S; children?: T[] },
-    S extends string | number = string
+    S extends string | number = string,
   >(
     nodes: T[],
-    newNode: T
+    newNode: T,
   ): T[] => {
     if (newNode.parentId === undefined || newNode.parentId === null) {
       return [...nodes, newNode];
@@ -118,7 +118,7 @@ export class TreeArrayHelpers {
           ...node,
           children: TreeArrayHelpers.addNode(
             node.children as any,
-            newNode as any
+            newNode as any,
           ),
         };
       }
@@ -128,13 +128,12 @@ export class TreeArrayHelpers {
 
   static updateNode = <
     T extends { id: S; parentId?: S; children?: T[] },
-    S extends string | number = string
+    S extends string | number = string,
   >(
     nodes: T[],
     id: S,
-    updatedNode: T
+    updatedNode: T,
   ): T[] => {
-    console.log('Updating node with id:', id, 'to:', updatedNode);
     return nodes.map((node: T) => {
       if (node.id === id) {
         return updatedNode;
@@ -145,7 +144,7 @@ export class TreeArrayHelpers {
           children: TreeArrayHelpers.updateNode(
             node.children as any,
             id as any,
-            updatedNode as any
+            updatedNode as any,
           ),
         };
       }
@@ -155,10 +154,10 @@ export class TreeArrayHelpers {
 
   static deleteNode = <
     T extends { id: S; parentId?: S; children?: T[] },
-    S extends string | number = string
+    S extends string | number = string,
   >(
     nodes: T[],
-    id: S
+    id: S,
   ): T[] => {
     return nodes.reduce((acc: T[], node: T) => {
       if (node.id === id) {
@@ -167,7 +166,7 @@ export class TreeArrayHelpers {
       if (node.children) {
         const updatedChildren = TreeArrayHelpers.deleteNode(
           node.children as any,
-          id as any
+          id as any,
         );
         return [
           ...acc,
@@ -183,12 +182,12 @@ export class TreeArrayHelpers {
 
   static updateNodeProperty = <
     T extends { id: S; parentId?: S; children?: T[] },
-    S extends string | number = string
+    S extends string | number = string,
   >(
     nodes: T[],
     id: S,
     property: string,
-    value: any
+    value: any,
   ): T[] => {
     return nodes.map((node: T) => {
       if (node.id === id) {
@@ -196,7 +195,7 @@ export class TreeArrayHelpers {
         if (keys.length === 1) {
           return { ...node, [keys[0]]: value };
         } else {
-          let updatedNode = { ...node };
+          const updatedNode = { ...node };
           let current: any = updatedNode;
           for (let i = 0; i < keys.length - 1; i++) {
             current[keys[i]] = { ...(current[keys[i]] || {}) };
@@ -213,7 +212,7 @@ export class TreeArrayHelpers {
             node.children as any,
             id as any,
             property,
-            value
+            value,
           ),
         };
       }
@@ -221,5 +220,3 @@ export class TreeArrayHelpers {
     });
   };
 }
-
-

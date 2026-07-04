@@ -45,7 +45,7 @@ const CreateNew = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6 flex flex-col items-center">
       <div className="w-full">
         <Card
-          className="p-8 shadow-lg !border-t-4 !border-t-blue-500 max-w-2xl w-full mx-auto"
+          className="p-8 shadow-lg border-t-4 border-t-blue-500 max-w-2xl w-full mx-auto"
           rounded="large">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-3 bg-blue-100 dark:bg-blue-900/40 rounded-lg text-blue-600 dark:text-blue-400">
@@ -56,8 +56,8 @@ const CreateNew = () => {
                 Create New Workflow
               </h1>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Configure the details and starting point of your new agent
-                automation.
+                Configure the details and starting point for a workflow that can
+                be routed across connected agents.
               </p>
             </div>
           </div>

@@ -2,6 +2,7 @@ package parsers
 
 import (
 	"errors"
+	"fmt"
 	"server/config"
 	"time"
 
@@ -37,12 +38,12 @@ func ParseUserJWT(tokenString string) (string, error) {
 	return sub, nil
 }
 
-func ParseAgentJWT(tokenString string, agentJWTSecret []byte) (string, error) {
+func ParseAgentJWT(tokenString string, runnerJWTSecret []byte) (string, error) {
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		if token.Method != jwt.SigningMethodHS256 {
 			return nil, errors.New("invalid signing method")
 		}
-		return agentJWTSecret, nil
+		return runnerJWTSecret, nil
 	})
 
 	if err != nil || !token.Valid {
@@ -59,10 +60,12 @@ func ParseAgentJWT(tokenString string, agentJWTSecret []byte) (string, error) {
 		return "", errors.New("token expired")
 	}
 
-	agentID, ok := claims["agent_id"].(string)
+	fmt.Println("Claims:", claims) // Debugging line
+
+	runnerID, ok := claims["runner_id"].(string)
 	if !ok {
-		return "", errors.New("invalid agent_id")
+		return "", errors.New("invalid runner_id")
 	}
 
-	return agentID, nil
+	return runnerID, nil
 }

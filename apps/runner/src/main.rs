@@ -3,10 +3,9 @@ use anyhow;
 use serde_json;
 
 use clap::Parser;
-use serde_json::Value;
-use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use futures_util::stream::StreamExt;
+use futures_util::future::join_all;
 use reqwest::Client as ReqwestClient;
 use eventsource_client::{ClientBuilder, SSE, Client};
 
@@ -31,22 +30,22 @@ struct Args {
 
 #[derive(Deserialize)]
 struct Required {
-    agent_temp_id: String,
+    runner_temp_id: String,
 }
 #[derive(Deserialize)]
 struct LoginRequired {
-    agent_id: String,
+    runner_id: String,
 }
 #[derive(Deserialize, Serialize)]
 struct Response {
-    agent_id: String,
+    runner_id: String,
     token: String,
 }
 
-async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&str>) -> Result<(String, String), Box<dyn std::error::Error>> {
-    let mut stream_url = format!("{}/api/agent/init", api_url);
-    if let Some(agent_id) = agent_id {
-        stream_url.push_str(&format!("?agent_id={}", agent_id));
+async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&str>) -> Result<(String, String), Box<dyn std::error::Error>> {
+    let mut stream_url = format!("{}/api/runner/init", api_url);
+    if let Some(runner_id) = runner_id {
+        stream_url.push_str(&format!("?runner_id={}", runner_id));
     }
     println!("🔌 Connecting to: {}", stream_url);
 
@@ -58,7 +57,7 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
     let mut stream = client.stream();
 
     let mut waiting_for_auth = false;
-    let mut current_agent_id: Option<String> = agent_id.map(|s| s.to_string());
+    let mut current_runner_id: Option<String> = runner_id.map(|s| s.to_string());
 
     while let Some(event) = stream.next().await {
         match event {
@@ -71,7 +70,7 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                     let reg: Required = serde_json::from_str(&ev.data)
                         .expect("Failed to parse register_required event data");
                     let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
-                    let url = format!("{}/oauth?agent_temp_id={}", api_url, reg.agent_temp_id);
+                    let url = format!("{}/oauth?runner_temp_id={}", api_url, reg.runner_temp_id);
                     println!("==> Please login here: {}", url);
                     let _ = open::that(&url);
                     waiting_for_auth = true;
@@ -79,9 +78,9 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                 if ev.event_type == "login_required" {
                     let reg: LoginRequired = serde_json::from_str(&ev.data)
                         .expect("Failed to parse login_required event data");
-                    current_agent_id = Some(reg.agent_id.clone());
+                    current_runner_id = Some(reg.runner_id.clone());
                     let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
-                    let url = format!("{}/oauth?agent_id={}", api_url, reg.agent_id);
+                    let url = format!("{}/oauth?runner_id={}", api_url, reg.runner_id);
                     println!("==> Please login here: {}", url);
                     if let Err(_) = open::that(&url) {
                         println!("⚠️ Could not open browser automatically. Please copy the link above manually.");
@@ -92,52 +91,52 @@ async fn fetch_from_api(api_url: &str, agent_id: Option<&str>, token: Option<&st
                 if ev.event_type == "registered" || ev.event_type == "logged_in" {
                     let reg: Response = serde_json::from_str(&ev.data)
                         .expect("Failed to parse registered event data");
-                    println!("==> Registered as {}", reg.agent_id);
+                    println!("==> Registered as {}", reg.runner_id);
                     config::Config {
-                        agent_id: reg.agent_id.clone(),
+                        runner_id: reg.runner_id.clone(),
                         token: reg.token.clone()
                     }
                     .save();
-                    return Ok((reg.agent_id, reg.token));
+                    return Ok((reg.runner_id, reg.token));
                 }
             },
             Err(err) => {
                 eprintln!("❌ SSE error: {}", err);
-                // If we get an EOF and we were waiting for authentication, retry with the agent_id
+                // If we get an EOF and we were waiting for authentication, retry with the runnerid
                 if err.to_string().contains("eof") || err.to_string().contains("EOF") {
-                    if waiting_for_auth && current_agent_id.is_some() {
-                        println!("🔄 Poolection closed during auth, retrying with agent_id...");
+                    if waiting_for_auth && current_runner_id.is_some() {
+                        println!("🔄 Poolection closed during auth, retrying with runner_id...");
                         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                        return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref(), token)).await;
+                        return Box::pin(fetch_from_api(api_url, current_runner_id.as_deref(), token)).await;
                     } else {
                         println!("🔄 Poolection closed, retrying...");
                         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-                        return Box::pin(fetch_from_api(api_url, agent_id, token)).await;
+                        return Box::pin(fetch_from_api(api_url, runner_id, token)).await;
                     }
                 }
                 // For other errors, wait and retry
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
                 println!("🔄 ReConnecting to SSE...");
-                return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref().or(agent_id), token)).await;
+                return Box::pin(fetch_from_api(api_url, current_runner_id.as_deref().or(runner_id), token)).await;
             },
             _ => continue,
         }
     }
     
     // If we reach here, the stream ended without getting a registered/logged_in event
-    if waiting_for_auth && current_agent_id.is_some() {
-        println!("⚠️ Stream ended during auth, retrying with agent_id...");
+    if waiting_for_auth && current_runner_id.is_some() {
+        println!("⚠️ Stream ended during auth, retrying with runner_id...");
         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-        return Box::pin(fetch_from_api(api_url, current_agent_id.as_deref(), token)).await;
+        return Box::pin(fetch_from_api(api_url, current_runner_id.as_deref(), token)).await;
     } else {
         println!("⚠️ Stream ended unexpectedly, retrying...");
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-        return Box::pin(fetch_from_api(api_url, agent_id, token)).await;
+        return Box::pin(fetch_from_api(api_url, runner_id, token)).await;
     }
 }
 
 async fn connect_to_sse(
-    agent_id: &str,
+    runner_id: &str,
     token: &str,
     args: &Args,
 ) -> anyhow::Result<()> {
@@ -148,9 +147,9 @@ async fn connect_to_sse(
 
     loop {
         let stream_url = format!(
-            "{}/api/agent/stream?agent_id={}",
+            "{}/api/runner/stream?runner_id={}",
             args.api_url,
-            agent_id
+            runner_id
         );
         println!("🔌 Connecting to: {}", stream_url);
 
@@ -184,7 +183,7 @@ async fn connect_to_sse(
                             .post(&heartbeat_url)
                             .bearer_auth(token)
                             .json(&serde_json::json!({
-                                "agent_id": agent_id
+                                "runner_id": runner_id
                             }))
                             .send()
                             .await;
@@ -228,14 +227,28 @@ async fn connect_to_sse(
                     if let Ok(req_res) =
                         serde_json::from_str::<types::RunReq>(&data)
                     {
+                        let target_agents = if req_res.agent_ids.is_empty() {
+                            vec![runner_id.to_string()]
+                        } else {
+                            req_res.agent_ids.clone()
+                        };
 
-                        let _ = agent::execute_workflow(
-                            axum::Json(req_res),
-                            &args.api_url,
-                            token,
-                            agent_id,
-                        )
-                        .await;
+                        let futures = target_agents.into_iter().map(|agent_id| {
+                            let req_res = req_res.clone();
+
+                            async move {
+                                agent::execute_workflow(
+                                    axum::Json(req_res),
+                                    &args.api_url,
+                                    token,
+                                    runner_id,
+                                    &agent_id,
+                                )
+                                .await
+                            }
+                        });
+
+                        let _ = join_all(futures).await;
                     } else {
 
                         eprintln!("❌ Invalid workflow JSON");
@@ -266,14 +279,13 @@ async fn connect_to_sse(
 
                         match Box::pin(fetch_from_api(
                             &args.api_url,
-                            Some(agent_id),
+                            Some(runner_id),
                             Some(token),
                         ))
                         .await
                         {
 
                             Ok((new_agent_id, new_token)) => {
-
                                 if new_agent_id.is_empty()
                                     || new_token.is_empty()
                                 {
@@ -347,10 +359,10 @@ async fn connect_to_sse(
 async fn main() {
     let args = Args::parse();
 
-    let (agent_id, token) = match config::Config::load() {
+    let (runner_id, token) = match config::Config::load() {
         Some(cfg) => {
-            if cfg.agent_id.is_empty() || cfg.token.is_empty() {
-                println!("⚠️ Config found but agent_id or token is empty, fetching from API...");
+            if cfg.runner_id.is_empty() || cfg.token.is_empty() {
+                println!("⚠️ Config found but runner_id or token is empty, fetching from API...");
                 match Box::pin(fetch_from_api(&args.api_url, None, None)).await {
                     Ok((id, token)) => (id, token),
                     Err(e) => {
@@ -360,7 +372,7 @@ async fn main() {
                 }
             } else {
                 println!("🔧 Loaded config: {:?}", cfg);
-                (cfg.agent_id, cfg.token)
+                (cfg.runner_id, cfg.token)
             }
         },
         None => {
@@ -375,6 +387,6 @@ async fn main() {
         }
     };
 
-    connect_to_sse(&agent_id, &token, &args).await;
+    let _ = connect_to_sse(&runner_id, &token, &args).await;
 
 }

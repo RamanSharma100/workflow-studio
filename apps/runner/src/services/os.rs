@@ -4,7 +4,6 @@ use crate::types::{WorkflowStep, OrchestratorError};
 
 use tokio::time::sleep;
 use std::time::Duration;
-use std::process::Command;
 use serde_json::{json, Value};
 use enigo::{Enigo, Settings, Mouse, Button, Keyboard, Coordinate, InputResult,Direction};
 

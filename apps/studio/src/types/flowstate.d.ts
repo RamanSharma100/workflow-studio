@@ -17,6 +17,10 @@ export type FlowAction =
       type: 'ADD_STEP' | 'UPDATE_STEP' | 'REMOVE_STEP';
       payload: WorkflowStep[];
     }
+  | {
+      type: 'UPDATE_WORKFLOW';
+      payload: Partial<Workflow>;
+    }
   | { type: 'SET_SELECTED_STEP'; payload: string | null }
   // | { type: 'ADD_EDGE'; payload: FlowEdge }
   | { type: 'REMOVE_EDGE'; payload: string };

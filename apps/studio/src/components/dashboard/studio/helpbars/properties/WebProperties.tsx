@@ -80,7 +80,7 @@ const WebDomainProperties = ({ step, onUpdate }: WebDomainPropertiesProps) => {
             value={c.args ? JSON.stringify(c.args) : '[]'}
             onChange={(value) => {
               try {
-                const p = JSON.parse(value);
+                const p = JSON.parse(String(value));
                 if (Array.isArray(p)) onUpdate('config.args', p);
               } catch (e) {}
             }}

@@ -1,0 +1,152 @@
+name: Snyk Security Scan
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/**
+      - hotfix/**
+      - fix/**
+      - release/**
+      - chore/**
+      - ci/**
+      - docs/**
+      - test/**
+      - refactor/**
+      - style/**
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Skip push if branch already has an open PR
+        id: check
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_COUNT=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --state open --json number --jq 'length')
+          if [ "$PR_COUNT" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  snyk:
+    needs: check
+    if: github.event_name != 'push' || needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Snyk CLI
+        uses: snyk/actions/setup@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Snyk test (all projects in monorepo)
+        id: snyk_test
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          snyk test --all-projects --severity-threshold=high --json > snyk-output.json || true
+        continue-on-error: true
+
+      - name: Build PR comment table
+        if: github.event_name == 'pull_request'
+        run: |
+          CRITICAL=$(jq '[(if type=="array" then . else [.] end)[] | (.vulnerabilities // [])[] | select(.severity=="critical")] | length' snyk-output.json)
+          HIGH=$(jq '[(if type=="array" then . else [.] end)[] | (.vulnerabilities // [])[] | select(.severity=="high")] | length' snyk-output.json)
+          TOTAL=$((CRITICAL + HIGH))
+
+          {
+            echo "## 🛡️ Snyk Security Scan"
+            echo ""
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "### ✅ No high or critical vulnerabilities found"
+            else
+              echo "### 🔴 $CRITICAL critical &nbsp;&nbsp;|&nbsp;&nbsp; 🟠 $HIGH high &nbsp;&nbsp;|&nbsp;&nbsp; 📦 $TOTAL total issues"
+            fi
+            echo ""
+          } > comment-body.md
+
+          if [ "$TOTAL" -gt 0 ]; then
+            {
+              echo "| Severity | Vulnerability | Package | Project | Fix |"
+              echo "|:---:|:---|:---|:---|:---|"
+            } >> comment-body.md
+
+            jq -r '
+              (if type == "array" then . else [.] end) as $results |
+              [
+                $results[] |
+                .projectName as $proj |
+                (.vulnerabilities // [])[] |
+                {
+                  severity: (.severity // "unknown"),
+                  title: (.title // "unknown"),
+                  pkg: ((.packageName // "unknown") + "@" + (.version // "")),
+                  proj: ($proj // "unknown"),
+                  fixedIn: ((.fixedIn // []) | join(", "))
+                }
+              ]
+              | unique
+              | sort_by(
+                  if .severity == "critical" then 0
+                  elif .severity == "high" then 1
+                  elif .severity == "medium" then 2
+                  else 3 end
+                )
+              | .[]
+              | select(.severity == "critical" or .severity == "high")
+              | "| " +
+                (if .severity == "critical" then "🔴 **Critical**"
+                 elif .severity == "high" then "🟠 **High**"
+                 elif .severity == "medium" then "🟡 Medium"
+                 else "⚪ " + .severity end) +
+                " | " + .title +
+                " | `" + .pkg + "` " +
+                " | " + .proj +
+                " | " + (if .fixedIn == "" then "🚫 _no fix yet_" else "✅ `" + .fixedIn + "`" end) +
+                " |"
+            ' snyk-output.json >> comment-body.md
+
+            echo "" >> comment-body.md
+            echo "<sub>📊 Full results available in your [Snyk dashboard](https://app.snyk.io). Re-runs automatically on new commits.</sub>" >> comment-body.md
+          fi
+
+      - name: Post results as PR comment
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          path: comment-body.md
+          header: snyk-scan
+
+      - name: Snyk monitor (upload to Snyk dashboard)
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          snyk monitor --all-projects --target-reference="${{ github.head_ref || github.ref_name }}"
+        continue-on-error: true

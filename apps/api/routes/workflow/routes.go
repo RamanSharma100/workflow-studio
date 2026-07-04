@@ -14,7 +14,7 @@ func RegisterRoutes(router *mux.Router) {
 	router = router.PathPrefix("/workflow").Subrouter()
 
 	router.Use(middleware.ValidateUserToken(db.Pool))
-	router.Use(middleware.AttachAgentContext(db.Pool))
+	router.Use(middleware.AttachRunnerContext(db.Pool))
 
 	router.HandleFunc(
 		"",

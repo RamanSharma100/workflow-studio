@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -25,8 +26,8 @@ type RefreshTokenResponse struct {
 }
 
 const (
-	UserIDKey  ContextKey = "userID"
-	AgentIDKey ContextKey = "agentID"
+	UserIDKey   ContextKey = "userID"
+	RunnerIDKey ContextKey = "runnerID"
 )
 
 func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenResponse, error) {
@@ -47,7 +48,7 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method: " + token.Header["alg"].(string))
 		}
-		return []byte(config.AgentJWTSecret), nil
+		return []byte(config.RunnerJWTSecret), nil
 	})
 
 	if err != nil || !parsedToken.Valid {
@@ -92,7 +93,7 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 		"exp":      tokenExpires,
 	}
 	tokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	token, err := tokenObj.SignedString([]byte(os.Getenv("AGENT_JWT_SECRET")))
+	token, err := tokenObj.SignedString([]byte(os.Getenv("RUNNER_JWT_SECRET")))
 	if err != nil {
 		return RefreshTokenResponse{}, errors.New("failed to generate token: " + err.Error())
 	}
@@ -101,7 +102,7 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 		"agent_id": agentID,
 		"exp":      tokenExpires + 30*24*60*60, // 7 days
 	})
-	newRefreshToken, err := refreshTokenObj.SignedString([]byte(os.Getenv("AGENT_JWT_SECRET")))
+	newRefreshToken, err := refreshTokenObj.SignedString([]byte(os.Getenv("RUNNER_JWT_SECRET")))
 	if err != nil {
 		return RefreshTokenResponse{}, errors.New("failed to generate refresh token: " + err.Error())
 	}
@@ -149,27 +150,29 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 				return
 			}
 
-			// // TODO: Clean this up lateron to new middleware
-			// var agentID string
-			// // Route exclusion list (don't require an existing agent to register a new one)
-			// isConfirmRoute := strings.Contains(r.URL.Path, "/agent/confirm") || strings.Contains(r.URL.Path, "/agent/init")
+			var onlineRunner string
 
-			// if !isConfirmRoute {
-			// 	err = db.QueryRow(r.Context(), `SELECT name FROM agents WHERE revoked = false and user_id = $1`, userID).Scan(&agentID)
-			// 	if err != nil {
-			// 		if err == pgx.ErrNoRows {
-			// 			// It's okay if no agent is found yet, the user can still use the studio!
-			// 			fmt.Println("⚠️ No active agent record for user ID:", userID)
-			// 		} else {
-			// 			fmt.Println("❌ Database error during agent check:", err)
-			// 			http.Error(w, "Database error", http.StatusInternalServerError)
-			// 			return
-			// 		}
-			// 	}
-			// }
+			err = db.QueryRow(r.Context(), `
+				SELECT name FROM runners 
+				WHERE user_id=$1 AND revoked=false AND status='online'
+				LIMIT 1
+			`, userID).Scan(&onlineRunner)
+
+			if err != nil {
+				log.Printf("Database error: %v", err)
+				http.Error(w, "server error", http.StatusInternalServerError)
+				return
+			}
+
+			if onlineRunner == "" {
+				log.Printf("No online runner found for user: %s", userID)
+				http.Error(w, "No online runner found", http.StatusUnauthorized)
+				return
+			}
 
 			ctx := r.Context()
 			ctx = context.WithValue(ctx, ContextKey(UserIDKey), userID)
+			ctx = context.WithValue(ctx, ContextKey(RunnerIDKey), onlineRunner)
 			r = r.WithContext(ctx)
 
 			h.ServeHTTP(w, r)
@@ -177,7 +180,7 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 	}
 }
 
-func ValidateAgentToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
+func ValidateRunnerToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
@@ -194,14 +197,16 @@ func ValidateAgentToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 
 			auth := r.Header.Get("Authorization")
 			if !strings.HasPrefix(auth, "Bearer ") {
+				fmt.Println("❌ Authorization header missing or invalid")
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 
 			tokenString := strings.TrimPrefix(auth, "Bearer ")
 
-			agentID, err := parsers.ParseAgentJWT(tokenString, config.AgentJWTSecret)
+			runnerID, err := parsers.ParseAgentJWT(tokenString, config.RunnerJWTSecret)
 			if err != nil {
+				fmt.Println("❌ JWT parse error:", err)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -211,10 +216,10 @@ func ValidateAgentToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 
 				err := db.QueryRow(r.Context(),
 					`SELECT EXISTS(
-						SELECT 1 FROM agents 
+						SELECT 1 FROM runners 
 						WHERE name=$1 AND revoked=false
 					)`,
-					agentID,
+					runnerID,
 				).Scan(&exists)
 
 				if err != nil {
@@ -223,12 +228,13 @@ func ValidateAgentToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 				}
 
 				if !exists {
+					fmt.Println("❌ Runner not found or revoked:", runnerID)
 					http.Error(w, "unauthorized", http.StatusUnauthorized)
 					return
 				}
 			}
 
-			ctx := context.WithValue(r.Context(), ContextKey(AgentIDKey), agentID)
+			ctx := context.WithValue(r.Context(), ContextKey(RunnerIDKey), runnerID)
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

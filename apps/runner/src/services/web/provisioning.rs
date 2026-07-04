@@ -346,7 +346,7 @@ impl ChromiumProvisioner {
 
     async fn make_executable(
         &self,
-        path: String,
+        _path: String,
     ) -> Result<(), OrchestratorError> {
         #[cfg(unix)]
         {

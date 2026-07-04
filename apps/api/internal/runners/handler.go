@@ -111,6 +111,7 @@ func (h *Handler) Trigger(w http.ResponseWriter, r *http.Request) {
 	payload := map[string]json.RawMessage{
 		"workflow":   req.Workflow,
 		"session_id": req.SessionID,
+		"agent_ids":  req.AgentIDs,
 	}
 
 	err := SendToRunner(runnerId.(string), payload)
@@ -156,8 +157,9 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 			flusher,
 			"register_required",
 			InitRunnerEvent{
-				Type:   "register_required",
-				TempID: tempID,
+				Type:         "register_required",
+				RunnerTempID: tempID,
+				TempID:       tempID,
 			},
 		)
 
@@ -167,7 +169,6 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 		token, err := h.checkRunnerLogin(r, runnerID)
 
 		if err != nil {
-
 			SendSSE(
 				w,
 				flusher,
@@ -179,14 +180,14 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 			)
 
 		} else if token != "" {
-
 			SendSSE(
 				w,
 				flusher,
 				"logged_in",
 				LoginSuccessEvent{
-					Type:  "logged_in",
-					Token: token,
+					Type:     "logged_in",
+					Token:    token,
+					RunnerID: runnerID,
 				},
 			)
 
@@ -195,11 +196,8 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 	}
 
 	select {
-
 	case response := <-ch:
-
 		if runnerID != "" {
-
 			fmt.Fprintf(
 				w,
 				"event: logged_in\ndata: %s\n\n",
@@ -209,7 +207,6 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 			DeleteTempRunner(runnerID)
 
 		} else {
-
 			fmt.Fprintf(
 				w,
 				"event: registered\ndata: %s\n\n",
@@ -222,7 +219,6 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 
 	case <-time.After(60 * time.Minute):
-
 		fmt.Fprintf(w, "event: timeout\ndata: {}\n\n")
 
 		if runnerID != "" {
@@ -246,15 +242,24 @@ func (h *Handler) Confirm(
 		return
 	}
 
-	if body.TempID == "" && body.RunnerID == "" {
-		http.Error(w, "temp_id or runner_id required", http.StatusBadRequest)
+	tempID := body.RunnerTempID
+	if tempID == "" {
+		tempID = body.TempID
+	}
+
+	if tempID == "" && body.RunnerID == "" {
+		http.Error(w, "runner_temp_id or runner_id required", http.StatusBadRequest)
 		return
 	}
 
-	runnerID := body.RunnerID
-	id := body.TempID
+	if body.RunnerID == "" && tempID != "" {
+		body.RunnerID = tempID
+	}
 
-	if runnerID == "" {
+	runnerID := body.RunnerID
+	id := tempID
+
+	if runnerID == "" && tempID == "" {
 		runnerID = fmt.Sprintf(
 			"runner_%d",
 			rand.Intn(1000000),
@@ -263,15 +268,13 @@ func (h *Handler) Confirm(
 		id = runnerID
 	}
 
-	userID, ok := r.Context().Value(
-		middleware.ContextKey("userID"),
-	).(string)
+	userID, ok := r.Context().Value(middleware.ContextKey("userID")).(string)
 	if !ok || userID == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	secret := os.Getenv("AGENT_JWT_SECRET")
+	secret := os.Getenv("RUNNER_JWT_SECRET")
 
 	if secret == "" {
 		http.Error(w, "jwt secret missing", http.StatusInternalServerError)
@@ -367,6 +370,7 @@ func (h *Handler) Confirm(
 	)
 
 	ch, ok := GetTempRunner(id)
+	fmt.Println("Confirming runner:", id, "TempID:", id, "Channel exists:", ok)
 	if ok {
 
 		select {
@@ -425,7 +429,7 @@ func (h *Handler) checkRunnerLogin(
 
 	token = strings.TrimPrefix(token, "Bearer ")
 
-	secret := os.Getenv("AGENT_JWT_SECRET")
+	secret := os.Getenv("RUNNER_JWT_SECRET")
 
 	parsedToken, err := jwt.Parse(
 		token,

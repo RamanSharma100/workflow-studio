@@ -18,7 +18,7 @@ func setupSecrets(t *testing.T) []byte {
 	secret := []byte("test-secret")
 
 	os.Setenv("SUPABASE_JWT_SECRET", base64.StdEncoding.EncodeToString(secret))
-	os.Setenv("AGENT_JWT_SECRET", "agent-secret")
+	os.Setenv("RUNNER_JWT_SECRET", "runner-secret")
 
 	err := config.LoadSecrets()
 	if err != nil {
@@ -144,11 +144,11 @@ func TestValidateAgentToken_Valid(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 
-	handler := middleware.ValidateAgentToken(nil)(
+	handler := middleware.ValidateRunnerToken(nil)(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			agentID := r.Context().Value(middleware.ContextKey("agentID"))
-			if agentID == nil {
-				t.Fatal("agentID not set")
+			runnerID := r.Context().Value(middleware.ContextKey("runnerID"))
+			if runnerID == nil {
+				t.Fatal("runnerID not set")
 			}
 			w.WriteHeader(http.StatusOK)
 		}),
@@ -169,7 +169,7 @@ func TestValidateAgentToken_Invalid(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 
-	handler := middleware.ValidateAgentToken(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	handler := middleware.ValidateRunnerToken(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 
 	handler.ServeHTTP(rr, req)
 

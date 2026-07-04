@@ -5,6 +5,8 @@ import { WorkflowContext } from './contexts';
 import { type Workflow, type WorkflowStep } from '@/models/workflow';
 import { type WorkflowData } from '@/services/workflow.service';
 
+const STORAGE_PREFIX = 'workflow-studio:workflow';
+
 const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
   if (data && data.length > 0) {
     return data;
@@ -36,6 +38,27 @@ const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
 };
 
 const getInitialState = (workflowData?: WorkflowData): FlowState => {
+  const storageKey = workflowData?.id
+    ? `${STORAGE_PREFIX}:${workflowData.id}`
+    : null;
+
+  if (typeof window !== 'undefined' && storageKey) {
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored) as FlowState;
+        if (parsed?.workflow?.id === workflowData?.id) {
+          return parsed;
+        }
+      }
+    } catch (error) {
+      console.warn(
+        'Failed to restore workflow state from localStorage:',
+        error,
+      );
+    }
+  }
+
   return {
     workflow: {
       id: workflowData?.id || uuidv4(),
@@ -46,6 +69,7 @@ const getInitialState = (workflowData?: WorkflowData): FlowState => {
       settings: {
         execution: 'sequential',
         os: 'linux',
+        agentIds: workflowData?.data?.settings?.agentIds || [],
         retry: { count: 0, delayMs: 0 },
       },
     } as unknown as Workflow, // Keep as Workflow for components expecting it
@@ -61,6 +85,19 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
       return {
         ...state,
         workflow: { ...state.workflow, steps: action.payload },
+      };
+
+    case 'UPDATE_WORKFLOW':
+      return {
+        ...state,
+        workflow: {
+          ...state.workflow,
+          ...action.payload,
+          settings: {
+            ...state.workflow.settings,
+            ...(action.payload.settings || {}),
+          },
+        },
       };
 
     case 'SET_SELECTED_STEP':
@@ -85,6 +122,17 @@ const WorkflowProvider = ({
     reducer,
     getInitialState(initialWorkflow),
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const storageKey = `${STORAGE_PREFIX}:${state.workflow.id}`;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch (error) {
+      console.warn('Failed to persist workflow state:', error);
+    }
+  }, [state]);
 
   // Update state if initialWorkflow changes on the fly
   useEffect(() => {
