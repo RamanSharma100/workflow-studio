@@ -9,10 +9,16 @@ impl Guard {
         let mut allowed_bins = HashSet::new();
 
         allowed_bins.insert("google-chrome");
+        allowed_bins.insert("google-chrome.exe");
+        allowed_bins.insert("chrome");
+        allowed_bins.insert("chrome.exe");
         allowed_bins.insert("firefox");
+        allowed_bins.insert("firefox.exe");
         allowed_bins.insert("xdg-open");
         allowed_bins.insert("code");
+        allowed_bins.insert("code.cmd");
         allowed_bins.insert("ls");
+        allowed_bins.insert("dir");
 
         Guard { allowed_bins }
     }
@@ -30,11 +36,11 @@ impl Guard {
         let clean = self.sanitize_args(args)?;
 
         match app {
-            "ls" => self.validate_ls(&clean),
+            "ls" | "dir" => self.validate_ls(&clean),
             "xdg-open" => self.validate_url(&clean),
-            "google-chrome" => self.validate_url(&clean),
-            "firefox" => self.validate_url(&clean),
-            "code" => self.validate_code(&clean),
+            "google-chrome" | "google-chrome.exe" | "chrome" | "chrome.exe" => self.validate_url(&clean),
+            "firefox" | "firefox.exe" => self.validate_url(&clean),
+            "code" | "code.cmd" => self.validate_code(&clean),
             _ => Err("no validation rule for app".into()),
         }
     }
@@ -77,6 +83,10 @@ impl Guard {
     }
 
     fn validate_url(&self, args: &[String]) -> Result<Vec<String>, String> {
+        if args.is_empty() {
+            return Ok(args.to_vec());
+        }
+
         if args.len() != 1 {
             return Err("only one URL allowed".into());
         }
@@ -95,6 +105,10 @@ impl Guard {
     }
 
     fn validate_code(&self, args: &[String]) -> Result<Vec<String>, String> {
+        if args.is_empty() {
+            return Ok(args.to_vec());
+        }
+
         if args.len() != 1 {
             return Err("only one path allowed".into());
         }
@@ -106,6 +120,11 @@ impl Guard {
         }
 
         if path.starts_with("/") || path.starts_with("./") {
+            return Ok(args.to_vec());
+        }
+
+        // Support Windows absolute paths (e.g., C:\path or D:/path)
+        if cfg!(target_os = "windows") && (path.contains(":\\") || path.contains(":/")) {
             return Ok(args.to_vec());
         }
 

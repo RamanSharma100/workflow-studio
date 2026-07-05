@@ -36,10 +36,10 @@ const PropertySection = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="border-b border-gray-100 last:border-b-0 overflow-hidden">
+    <div className="border-b border-border last:border-b-0 overflow-hidden">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between py-2.5 px-4 text-xs font-bold uppercase tracking-wider text-gray-400 hover:text-gray-600 transition-colors">
+        className="w-full flex items-center justify-between py-2.5 px-4 text-xs font-bold uppercase tracking-wider text-text-muted hover:text-text transition-colors">
         <span>{title}</span>
         {isOpen ? (
           <FaChevronDown className="w-3 h-3" />
@@ -123,8 +123,8 @@ const PropertiesBar = () => {
   const toggleAgentTarget = useCallback(
     (agentId: string) => {
       const nextAgentIds = selectedAgentIds.includes(agentId)
-        ? selectedAgentIds.filter((id) => id !== agentId)
-        : [...selectedAgentIds, agentId];
+        ? []
+        : [agentId];
 
       dispatch({
         type: 'UPDATE_WORKFLOW',
@@ -132,7 +132,7 @@ const PropertiesBar = () => {
           settings: {
             ...workflow.settings,
             agentIds: nextAgentIds,
-            execution: nextAgentIds.length > 1 ? 'parallel' : 'sequential',
+            execution: 'sequential',
           },
         },
       });
@@ -176,26 +176,26 @@ const PropertiesBar = () => {
   return (
     // data-properties-bar on outermost element
     <div
-      className="h-full flex flex-col bg-white border-l border-gray-200 transition-all duration-200"
+      className="h-full flex flex-col bg-bg border-l border-border transition-all duration-200"
       data-properties-bar>
-      <div className="p-4 border-b border-gray-100">
+      <div className="p-4 border-b border-border">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-gray-800 tracking-tight">
+          <h2 className="text-sm font-bold text-text tracking-tight">
             Execution Targets
           </h2>
           <button
             type="button"
             onClick={clearTargets}
-            className="text-[11px] font-bold uppercase tracking-wider text-gray-400 hover:text-gray-600">
+            className="text-[11px] font-bold uppercase tracking-wider text-text-muted hover:text-text">
             Clear
           </button>
         </div>
 
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
           {agentsLoading ? (
-            <p className="text-xs text-gray-400">Loading agents...</p>
+            <p className="text-xs text-text-muted">Loading agents...</p>
           ) : agents.length === 0 ? (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-text-muted">
               No agents available. Create one from the Agents page.
             </p>
           ) : (
@@ -208,24 +208,24 @@ const PropertiesBar = () => {
                 <label
                   key={agent.id}
                   className={clsx(
-                    'flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm transition-colors',
+                    'flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm transition-colors cursor-pointer',
                     isSelected
-                      ? 'border-violet-300 bg-violet-50 text-violet-900'
-                      : 'border-gray-200 bg-gray-50 text-gray-700',
+                      ? 'border-violet-400 bg-violet-500/10 text-violet-600 dark:text-violet-400'
+                      : 'border-border bg-surface text-text',
                     disabled && 'opacity-50',
                   )}>
                   <div className="min-w-0">
                     <div className="font-semibold truncate">{agent.name}</div>
-                    <div className="text-[11px] uppercase tracking-wider text-gray-400">
+                    <div className="text-[11px] uppercase tracking-wider text-text-muted">
                       {agent.type || 'standard'}
                     </div>
                   </div>
                   <input
-                    type="checkbox"
+                    type="radio"
                     checked={isSelected}
                     disabled={disabled}
                     onChange={() => toggleAgentTarget(agent.id)}
-                    className="h-4 w-4 accent-violet-600"
+                    className="h-4 w-4 accent-violet-600 cursor-pointer"
                   />
                 </label>
               );
@@ -233,53 +233,51 @@ const PropertiesBar = () => {
           )}
         </div>
 
-        <div className="mt-3 rounded-xl bg-gray-50 border border-gray-200 p-3 text-[11px] text-gray-500 leading-relaxed">
-          Selected agents are saved with the workflow and reused after refresh.
-          Two or more selections automatically switch the workflow into parallel
-          execution mode.
+        <div className="mt-3 rounded-xl bg-surface border border-border p-3 text-[11px] text-text-muted leading-relaxed">
+          Selected agent target is saved with the workflow. Only one agent target can be selected per workflow task.
         </div>
       </div>
 
       {!selectedNode ? (
-        <div className="w-full flex-1 flex flex-col items-center justify-center p-6 text-center bg-white">
-          <div className="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mb-4 border border-gray-200">
-            <FaInfoCircle className="w-6 h-6 text-gray-400" />
+        <div className="w-full flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-14 h-14 bg-surface rounded-full flex items-center justify-center mb-4 border border-border">
+            <FaInfoCircle className="w-6 h-6 text-text-muted" />
           </div>
-          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+          <h3 className="text-xs font-bold text-text-muted uppercase tracking-widest">
             No Selection
           </h3>
-          <p className="text-xs text-gray-400 mt-2 max-w-45 leading-relaxed">
+          <p className="text-xs text-text-subtle mt-2 max-w-45 leading-relaxed">
             Select a node to edit its properties and configuration.
           </p>
         </div>
       ) : (
         <>
           {/* HEADER */}
-          <div className="p-4 border-b border-gray-100">
+          <div className="p-4 border-b border-border">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-bold text-gray-800 tracking-tight">
+              <h2 className="text-sm font-bold text-text tracking-tight">
                 Node Properties
               </h2>
               <div className="flex items-center gap-1">
                 <button
                   onClick={duplicateNode}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:text-text hover:bg-surface transition-colors"
                   title="Duplicate">
                   <FaCopy className="w-3 h-3" />
                 </button>
                 <button
                   onClick={deleteNode}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
                   title="Delete">
                   <FaTrash className="w-3 h-3" />
                 </button>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-violet-100 text-violet-600">
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-violet-500/15 text-violet-500">
                 {selectedNode.domain}
               </span>
-              <span className="text-[10px] text-gray-400 font-mono">
+              <span className="text-[10px] text-text-muted font-mono">
                 {selectedNode.id.split('-')[0]}...
               </span>
             </div>
@@ -296,7 +294,7 @@ const PropertiesBar = () => {
               />
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
                   Action
                 </label>
                 <select
@@ -315,7 +313,7 @@ const PropertiesBar = () => {
                       );
                     dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });
                   }}
-                  className="w-full px-3 py-2 rounded-lg text-sm bg-gray-50 border border-gray-200 hover:border-gray-300 text-gray-800 focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 outline-none transition-all">
+                  className="w-full px-3 py-2 rounded-lg text-sm bg-surface border border-border text-text focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 outline-none transition-all">
                   {WorkflowActions[
                     selectedNode.domain as keyof typeof WorkflowActions
                   ]?.options?.map((action: string) => (
@@ -333,7 +331,7 @@ const PropertiesBar = () => {
                   <>
                     <div className="space-y-3 mb-1">
                       <div className="space-y-1.5">
-                        <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                        <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
                           Browser
                         </label>
                         <select
@@ -341,7 +339,7 @@ const PropertiesBar = () => {
                           onChange={(e) =>
                             updateNodeProperty('browser.name', e.target.value)
                           }
-                          className="w-full px-3 py-2 rounded-lg text-sm bg-gray-50 border border-gray-200 hover:border-gray-300 text-gray-800 focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 outline-none">
+                          className="w-full px-3 py-2 rounded-lg text-sm bg-surface border border-border text-text focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 outline-none">
                           {WorkflowConfigs.Browser.shape.name.options.map(
                             (browser: string) => (
                               <option key={browser} value={browser}>
@@ -365,7 +363,7 @@ const PropertiesBar = () => {
                           }
                           className="form-checkbox h-4 w-4 accent-violet-600"
                         />
-                        <label className="text-xs text-gray-600 font-medium">
+                        <label className="text-xs text-text font-medium">
                           Headless Mode (Background)
                         </label>
                       </div>
@@ -406,23 +404,23 @@ const PropertiesBar = () => {
 
             <PropertySection title="Advanced" defaultOpen={false}>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
                   Error Handling
                 </label>
                 <select
                   value={selectedNode.onFail}
                   onChange={(e) => updateNodeProperty('onFail', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg text-sm bg-gray-50 border border-gray-200 hover:border-gray-300 text-gray-800 focus:ring-2 focus:ring-violet-500/20 outline-none">
+                  className="w-full px-3 py-2 rounded-lg text-sm bg-surface border border-border text-text focus:ring-2 focus:ring-violet-500/20 outline-none transition-colors">
                   <option value="stop">Stop Workflow</option>
                   <option value="continue">Continue with Error</option>
                 </select>
               </div>
 
               <div className="space-y-1.5 pt-1">
-                <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
                   Technical Details
                 </label>
-                <div className="p-2 rounded-lg bg-gray-50 border border-gray-200 font-mono text-[10px] text-gray-400 break-all select-all">
+                <div className="p-2 rounded-lg bg-surface border border-border font-mono text-[10px] text-text-muted break-all select-all">
                   ID: {selectedNode.id}
                 </div>
               </div>

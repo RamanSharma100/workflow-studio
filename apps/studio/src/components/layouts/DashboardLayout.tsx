@@ -49,7 +49,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     from: 'md',
     move: 'down',
   });
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const { pathname } = useLocation();
 
   const navItems: NavItem[] = useMemo(
@@ -101,7 +101,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
   return (
     <div
       className={clsx(
-        'h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100',
+        'h-screen bg-bg text-text',
         isMobile || isTablet
           ? 'flex flex-col'
           : sidebarOpen
@@ -116,7 +116,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setSidebarOpen(!sidebarOpen)}
-                  className="cursor-pointer p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg">
+                  className="cursor-pointer p-2 hover:bg-surface rounded-lg transition-colors">
                   <FiMenu className="w-5 h-5" />
                 </button>
                 <h1 className="text-xl font-semibold">
@@ -132,31 +132,32 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
           {/* Sidebar as overlay drawer */}
           {sidebarOpen && (
             <div
-              className="fixed inset-0 z-30 w-full bg-black bg-opacity-40"
+              className="fixed inset-0 z-30 w-full bg-black/40"
               onClick={() => setSidebarOpen(false)}>
               <div
-                className="absolute left-0 top-0 h-full w-full bg-white dark:bg-neutral-900 shadow-lg"
+                className="absolute left-0 top-0 h-full w-72 bg-bg shadow-xl border-r border-border"
                 onClick={(e) => e.stopPropagation()}>
                 <Sidebar
                   open={sidebarOpen}
                   logo={
-                    <div className="flex items-center justify-between w-full">
-                      <h1 className="text-xl font-bold">Workflow Studio</h1>
+                    <div className="flex items-center gap-2">
+                      <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-violet-600 to-blue-500 flex items-center justify-center">
+                        <span className="text-white text-xs font-black">W</span>
+                      </div>
+                      <span className="font-bold text-text">Workflow Studio</span>
                     </div>
                   }
                   navItems={navItems}
                   navclassname="mt-3"
                   width="full"
-                  logoclassname="text-center"
-                  className={clsx(
-                    'border-r z-10 border-neutral-200 shadow-none',
-                  )}
+                  logoclassname="border-b border-border pb-3"
+                  className={clsx('border-none shadow-none')}
                 />
                 {/* close button */}
                 <button
-                  className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"
+                  className="absolute top-4 right-4 text-text-muted hover:text-text"
                   onClick={() => setSidebarOpen(false)}>
-                  <IoMdClose className="w-5 h-5 cursor-pointer hover:bg-surface" />
+                  <IoMdClose className="w-5 h-5 cursor-pointer" />
                 </button>
               </div>
             </div>
@@ -168,15 +169,18 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
           <Sidebar
             open={sidebarOpen}
             logo={
-              <div className="flex items-center justify-between w-full">
-                <h1 className="text-xl font-bold">Workflow Studio</h1>
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-violet-600 to-blue-500 flex items-center justify-center shrink-0">
+                  <span className="text-white text-xs font-black">W</span>
+                </div>
+                <span className="font-bold text-text truncate">Workflow Studio</span>
               </div>
             }
             navItems={navItems}
             navclassname="mt-3"
             width="full"
-            logoclassname="text-center"
-            className={clsx('border-r z-10 border-neutral-200 shadow-none')}
+            logoclassname="border-b border-border pb-3"
+            className={clsx('border-r z-10 border-border shadow-none')}
           />
 
           <main className="flex flex-col min-w-full overflow-hidden">
@@ -185,7 +189,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => setSidebarOpen(!sidebarOpen)}
-                    className="lg:hidden cursor-pointer p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg">
+                    className="cursor-pointer p-2 hover:bg-surface rounded-lg transition-colors">
                     <FiMenu className="w-5 h-5" />
                   </button>
                   <h1 className="text-xl font-semibold">

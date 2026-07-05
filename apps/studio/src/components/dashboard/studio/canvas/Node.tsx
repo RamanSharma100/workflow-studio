@@ -73,26 +73,33 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
     if (domain === 'web') appValue = 'web';
     else if (domain === 'os') appValue = 'os';
 
-    try {
-      const step: WorkflowStep = WorkflowStepSchema.parse({
-        id: _uidv4(),
-        action: action as any,
-        domain: domain as any,
-        config: {},
-        browser:
-          domain === 'web' ? { name: 'chrome', headless: true } : undefined,
-        onFail: 'stop',
-        app: appValue,
-        status: 'idle',
-        position: {
-          x: 0,
-          y: 0,
-        },
-        title: `${action.charAt(0).toUpperCase() + action.slice(1)} (${domain})`,
-        children: [],
-        parentId: id || undefined,
-      });
+    const stepData: any = {
+      id: _uidv4(),
+      action: action as any,
+      domain: domain as any,
+      config: {},
+      browser: domain === 'web' ? { name: 'chrome' } : undefined,
+      onFail: 'stop',
+      status: 'idle',
+      position: {
+        x: 0,
+        y: 0,
+      },
+      title: `${action.charAt(0).toUpperCase() + action.slice(1)} (${domain})`,
+      children: [],
+      parentId: id || undefined,
+    };
 
+    if (domain === 'web') {
+      stepData.app = 'web';
+    } else if (domain === 'os') {
+      stepData.app = 'os';
+    } else if (domain === 'terminal') {
+      stepData.app = 'none';
+    }
+
+    try {
+      const step: WorkflowStep = WorkflowStepSchema.parse(stepData);
       await WorkflowService.addStep(step, nodes, dispatch);
       toast.success(`Added ${action} step`);
     } catch (error: any) {
@@ -120,9 +127,9 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
       onDragLeave={nodeDndService.handleDragLeave}
       data-node
       className={clsx(
-        'group relative flex flex-col min-w-[260px] px-5 py-4 rounded-3xl transition-all duration-500 cursor-pointer overflow-hidden',
+        'group relative flex flex-col min-w-[260px] px-5 py-4 rounded-3xl transition-all duration-300 cursor-pointer overflow-hidden',
         'border select-none active:scale-[0.98]',
-        'backdrop-blur-2xl',
+        'backdrop-blur-2xl shadow-sm hover:shadow-md',
 
         status === 'running'
           ? 'bg-primary-500/10 border-primary-500 shadow-[0_0_40px_rgba(59,130,246,0.35)] ring-1 ring-primary-500'
@@ -131,8 +138,8 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
             : status === 'failed'
               ? 'bg-red-500/10 border-red-500 shadow-[0_0_30px_rgba(239,68,68,0.25)]'
               : isSelected
-                ? 'bg-white/6 border-primary-500/50 shadow-[0_0_25px_rgba(59,130,246,0.15)]'
-                : 'bg-white/3 border-white/10 hover:border-white/20 hover:bg-white/5',
+                ? 'bg-violet-500/5 dark:bg-white/10 border-violet-500 dark:border-violet-400 shadow-[0_0_20px_rgba(139,92,246,0.15)] ring-1 ring-violet-500'
+                : 'bg-white dark:bg-white/3 border-gray-200 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/20 hover:bg-gray-50/50 dark:hover:bg-white/5',
       )}>
       {/* Background patterns */}
       <div className="absolute inset-0 opacity-[0.04] pointer-events-none bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.7)_1px,transparent_1px)] bg-[length:18px_18px]" />
@@ -190,7 +197,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
       </div>
 
       {isSelected && (
-        <div className="absolute right-0 top-0 w-1.5 h-full bg-primary-500 pointer-events-none" />
+        <div className="absolute right-0 top-0 w-1.5 h-full bg-violet-500 pointer-events-none" />
       )}
     </div>
   );

@@ -17,5 +17,6 @@ export type AgentDTO = {
 export const agentFormSchema = z.object({
   name: z.string().min(3, 'Agent name must be at least 3 characters'),
   description: z.string().max(280).optional().default(''),
-  type: z.string().min(2, 'Select an agent type').default('standard'),
+  type: z.enum(['agent', 'tool']).default('agent'),
+  runnerId: z.string().min(1, 'Please select a runner target'),
 });

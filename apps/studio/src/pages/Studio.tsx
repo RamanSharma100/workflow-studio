@@ -23,19 +23,19 @@ const StudioPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <FaSync className="w-8 h-8 text-blue-500 animate-spin" />
+      <div className="flex h-screen w-full items-center justify-center bg-bg">
+        <FaSync className="w-8 h-8 text-primary-500 animate-spin" />
       </div>
     );
   }
 
   if (error || !workflow) {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+      <div className="flex h-screen w-full flex-col items-center justify-center bg-bg">
+        <h2 className="text-xl font-bold text-text mb-2">
           Workflow Not Found
         </h2>
-        <p className="text-gray-500 max-w-sm text-center">
+        <p className="text-text-muted max-w-sm text-center">
           We couldn't load the workflow. It may have been deleted, or there was
           a network error.
         </p>

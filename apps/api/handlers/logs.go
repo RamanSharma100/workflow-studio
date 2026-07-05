@@ -24,7 +24,7 @@ func LogsHandler(w http.ResponseWriter, r *http.Request) {
 
 	if db.Pool != nil {
 		db.Pool.Exec(r.Context(), `
-            INSERT INTO logs (agent_id, message)
+            INSERT INTO agent_logs (agent_id, log)
             VALUES ($1, $2)
         `, entry.AgentID, entry.Message)
 	}

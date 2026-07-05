@@ -5,7 +5,7 @@ use crate::types::{WorkflowStep, OrchestratorError};
 use tokio::time::sleep;
 use std::time::Duration;
 use serde_json::{json, Value};
-use enigo::{Enigo, Settings, Mouse, Button, Keyboard, Coordinate, InputResult,Direction};
+use enigo::{Enigo, Settings, Mouse, Button, Keyboard, Coordinate, InputResult, Direction, Key};
 
 pub struct OSService<E: CommandExecutor> {
     pub enigo: Enigo,
@@ -31,23 +31,92 @@ impl<E: CommandExecutor> OSService<E> {
 
     pub async fn handle_step(&mut self, step: &WorkflowStep) -> Result<Value, OrchestratorError> {
         match step.action.as_str() {
-            action if action.contains("open") => {
+            "open" | "open_app" => {
                 self.open(step).await
             },
-            "type_text" => {
+            "runCommand" | "run_command" => {
+                let command = step.config.get("command")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| OrchestratorError::InvalidConfig("Missing command field".into()))?;
+
+                let raw_args: Vec<String> = step.config.get("args")
+                    .and_then(|v| v.as_array())
+                    .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                    .unwrap_or_default();
+
+                self.guard.validate_app(command)
+                    .map_err(|e| OrchestratorError::Service(e))?;
+
+                let args = self.guard.validate_args(command, &raw_args)
+                    .map_err(|e| OrchestratorError::Service(e))?;
+
+                let success = self.executor.execute(command, &args)
+                    .map_err(|e| OrchestratorError::Service(e))?;
+
+                if success {
+                    Ok(json!({ "ok": true }))
+                } else {
+                    Err(OrchestratorError::Service("execution failed".into()))
+                }
+            },
+            "type_text" | "type" => {
                 let text = step.config.get("text").and_then(|v| v.as_str()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing text field".into()))?;
                 let _ = self.enigo.text(text);
                 Ok(json!({"ok": true}))
             },
-            "mouse_click" => {
+            "mouse_click" | "click" => {
                 let x = step.config.get("x").and_then(|v| v.as_u64()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing x field".into()))?;
                 let y = step.config.get("y").and_then(|v| v.as_u64()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing y field".into()))?;
+                let button_str = step.config.get("button").and_then(|v| v.as_str()).unwrap_or("left");
+                
+                let button = match button_str {
+                    "right" => Button::Right,
+                    "middle" => Button::Middle,
+                    _ => Button::Left,
+                };
+                
                 let _ = self.enigo.move_mouse(x as i32, y as i32, Coordinate::Abs);
-                let _ = self.click(Button::Left);
+                let _ = self.click(button);
                 Ok(json!({"ok": true}))
             },
-
-            "wait" => {
+            "keyPress" | "key_press" => {
+                let keys = step.config.get("keys")
+                    .and_then(|v| v.as_array())
+                    .ok_or_else(|| OrchestratorError::InvalidConfig("Missing keys array".into()))?;
+                
+                let mut enigo_keys = vec![];
+                
+                for key_val in keys {
+                    let key_str = key_val.as_str().ok_or_else(|| OrchestratorError::InvalidConfig("Key must be string".into()))?;
+                    let key = match key_str.to_lowercase().as_str() {
+                        "control" | "ctrl" => Key::Control,
+                        "shift" => Key::Shift,
+                        "alt" => Key::Alt,
+                        "meta" | "win" | "command" | "cmd" => Key::Meta,
+                        "enter" | "return" => Key::Return,
+                        "escape" | "esc" => Key::Escape,
+                        "tab" => Key::Tab,
+                        "backspace" => Key::Backspace,
+                        "space" => Key::Space,
+                        "up" => Key::UpArrow,
+                        "down" => Key::DownArrow,
+                        "left" => Key::LeftArrow,
+                        "right" => Key::RightArrow,
+                        s if s.len() == 1 => Key::Unicode(s.chars().next().unwrap()),
+                        _ => return Err(OrchestratorError::InvalidConfig(format!("Unsupported key: {}", key_str))),
+                    };
+                    enigo_keys.push(key);
+                }
+                
+                for key in &enigo_keys {
+                    let _ = self.enigo.key(*key, Direction::Press);
+                }
+                for key in enigo_keys.iter().rev() {
+                    let _ = self.enigo.key(*key, Direction::Release);
+                }
+                Ok(json!({"ok": true}))
+            },
+            "wait" | "delay" => {
                 let ms = step.config.get("ms").and_then(|v| v.as_u64()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing ms field".into()))?;
                 sleep(Duration::from_millis(ms)).await;
                 Ok(json!({"ok": true}))

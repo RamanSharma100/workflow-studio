@@ -5,10 +5,10 @@ use serde_json;
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use futures_util::stream::StreamExt;
-use futures_util::future::join_all;
 use reqwest::Client as ReqwestClient;
 use eventsource_client::{ClientBuilder, SSE, Client};
 
+mod agent_pool;
 mod agent;
 mod types;
 mod services;
@@ -175,7 +175,7 @@ async fn connect_to_sse(
                         last_ping = std::time::Instant::now();
 
                         let heartbeat_url = format!(
-                            "{}/api/agent/heartbeat",
+                            "{}/api/runner/heartbeat",
                             args.api_url
                         );
 
@@ -224,34 +224,19 @@ async fn connect_to_sse(
 
                     let data = ev.data;
 
-                    if let Ok(req_res) =
-                        serde_json::from_str::<types::RunReq>(&data)
-                    {
-                        let target_agents = if req_res.agent_ids.is_empty() {
-                            vec![runner_id.to_string()]
-                        } else {
-                            req_res.agent_ids.clone()
-                        };
-
-                        let futures = target_agents.into_iter().map(|agent_id| {
-                            let req_res = req_res.clone();
-
-                            async move {
-                                agent::execute_workflow(
-                                    axum::Json(req_res),
-                                    &args.api_url,
-                                    token,
-                                    runner_id,
-                                    &agent_id,
-                                )
-                                .await
-                            }
-                        });
-
-                        let _ = join_all(futures).await;
-                    } else {
-
-                        eprintln!("❌ Invalid workflow JSON");
+                    match serde_json::from_str::<types::RunReq>(&data) {
+                        Ok(req_res) => {
+                            agent_pool::dispatch_workflow(
+                                req_res,
+                                args.api_url.clone(),
+                                token.to_string(),
+                                runner_id.to_string(),
+                            )
+                            .await;
+                        }
+                        Err(e) => {
+                            eprintln!("❌ Invalid workflow JSON: {}", e);
+                        }
                     }
                 }
 

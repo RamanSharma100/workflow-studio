@@ -74,7 +74,13 @@ func (repo *Repository) Create(
 	fmt.Printf("Capabilities: %s\n", encodeJSONB(req.Capabilities, "[]"))
 	fmt.Printf("Metadata: %s\n", encodeJSONB(req.Metadata, "{}"))
 
-	err := repo.db.QueryRow(
+	var runnerUUID string
+	err := repo.db.QueryRow(ctx, "SELECT id FROM runners WHERE name = $1 OR id::text = $1 LIMIT 1", runnerID).Scan(&runnerUUID)
+	if err != nil {
+		return nil, fmt.Errorf("invalid runner: %w", err)
+	}
+
+	err = repo.db.QueryRow(
 		ctx,
 		`
 		INSERT INTO agents (
@@ -110,7 +116,7 @@ func (repo *Repository) Create(
 			created_at,
 			updated_at
 		`,
-		runnerID,
+		runnerUUID,
 		name,
 		description,
 		agentType,

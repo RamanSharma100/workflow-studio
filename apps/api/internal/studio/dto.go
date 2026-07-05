@@ -7,4 +7,5 @@ type ExecutionStatus struct {
 	StepID     string `json:"step_id"`
 	Status     string `json:"status"`
 	Message    string `json:"message"`
+	Screenshot string `json:"screenshot,omitempty"`
 }

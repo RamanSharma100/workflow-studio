@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"server/handlers"
 	"server/middleware"
 	routes_agents "server/routes/agents"
 	routes_ai "server/routes/ai"
@@ -27,6 +28,8 @@ func Load() {
 	})
 
 	api := r.PathPrefix("/api").Subrouter()
+
+	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)
 
 	routes_runner.RegisterRoutes(api)
 	routes_workflow.RegisterRoutes(api)

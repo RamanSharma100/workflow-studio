@@ -8,8 +8,11 @@ pub struct WorkflowStep {
     pub id: String,
     pub domain: String,
     pub action: String,
-    pub app: String,
+    #[serde(default)]
+    pub app: Option<String>,
     pub config: Value,
+    #[serde(default)]
+    pub children: Option<Vec<WorkflowStep>>,
 }
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]

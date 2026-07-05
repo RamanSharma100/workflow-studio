@@ -4,10 +4,8 @@ import {
   FaUsers,
   FaUserCheck,
   FaUserClock,
-  FaChartLine,
   FaServer,
   FaSync,
-  FaExclamationTriangle,
 } from 'react-icons/fa';
 import { LuActivity } from 'react-icons/lu';
 import { FaPlus } from 'react-icons/fa';
@@ -15,6 +13,7 @@ import useAuth from '@/hooks/useAuth';
 import useAPI from '@/hooks/useAPI';
 import { useQuery } from '@tanstack/react-query';
 import { WorkflowService } from '@/services/workflow.service';
+import clsx from 'clsx';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -29,6 +28,14 @@ const Dashboard = () => {
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
       return await DashboardService.getStats(api);
+    },
+  });
+
+  const { data: runners = [], isLoading: runnersLoading } = useQuery<any[]>({
+    queryKey: ['runner-list'],
+    queryFn: async () => {
+      const result = await api.get('/runner/list');
+      return Array.isArray(result) ? result : (result?.data ?? []);
     },
   });
 
@@ -87,9 +94,9 @@ const Dashboard = () => {
               <FaSync
                 className={
                   loading ||
-                  isRefetching ||
-                  workflowsLoading ||
-                  workflowsRefetching
+                    isRefetching ||
+                    workflowsLoading ||
+                    workflowsRefetching
                     ? 'animate-spin'
                     : ''
                 }
@@ -136,8 +143,8 @@ const Dashboard = () => {
             value={
               stats?.agents.total
                 ? `${Math.round(
-                    (stats.agents.online / stats.agents.total) * 100,
-                  )}%`
+                  (stats.agents.online / stats.agents.total) * 100,
+                )}%`
                 : '0%'
             }
             icon={<LuActivity className="text-purple-500" />}
@@ -201,52 +208,35 @@ const Dashboard = () => {
               </div>
             </Card>
 
-            {/* System Health */}
+            {/* Runner Devices Info */}
             <Card className="p-6" shadow="medium" rounded="medium">
               <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <FaChartLine className="text-green-500" />
-                System Health
+                <FaServer className="text-violet-500" />
+                Connected Runner Devices
               </h2>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">
-                    Parallel Agent Distribution
-                  </span>
-                  <div className="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                    <div
-                      className="bg-green-500 h-2 rounded-full transition-all duration-500"
-                      style={{
-                        width:
-                          stats.agents.total > 0
-                            ? `${
-                                (stats.agents.online / stats.agents.total) * 100
-                              }%`
-                            : '0%',
-                      }}></div>
+              <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                {runnersLoading ? (
+                  <div className="text-center py-6 text-gray-400">Loading runner devices...</div>
+                ) : runners.length === 0 ? (
+                  <div className="text-xs text-orange-500 font-semibold bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/60 p-4 rounded-xl">
+                    No runner devices connected yet. Start a runner on your device first.
                   </div>
-                </div>
-
-                {stats.agents.total === 0 && (
-                  <div className="text-center py-8">
-                    <FaExclamationTriangle className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
-                    <p className="text-gray-600 dark:text-gray-400">
-                      No execution agents registered yet. Create your first
-                      agent to start parallel runs.
-                    </p>
-                  </div>
-                )}
-
-                {stats.agents.inactive > 0 && stats.agents.total > 0 && (
-                  <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                    <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
-                      <FaExclamationTriangle className="w-4 h-4" />
-                      <span className="font-medium">Attention Needed</span>
+                ) : (
+                  runners.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
+                      <div>
+                        <div className="font-bold text-sm text-gray-800 dark:text-gray-200">{r.name}</div>
+                        <div className="text-xs text-gray-500 mt-0.5">Platform: {r.os?.join(', ') || 'Windows'}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={clsx(
+                          "w-2 h-2 rounded-full",
+                          r.status === 'online' ? "bg-green-500 animate-pulse" : "bg-gray-400"
+                        )} />
+                        <span className="text-xs font-bold uppercase text-gray-500">{r.status}</span>
+                      </div>
                     </div>
-                    <p className="text-yellow-700 dark:text-yellow-300 text-sm mt-1">
-                      {stats.agents.inactive} agent(s) are currently inactive
-                      and may need to be reactivated before they can take work.
-                    </p>
-                  </div>
+                  ))
                 )}
               </div>
             </Card>

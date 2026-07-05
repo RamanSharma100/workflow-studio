@@ -1,6 +1,7 @@
 package runners
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -48,24 +49,17 @@ func (s *Service) Send(runnerId string, msg string) bool {
 	}
 }
 
-func SendToRunner(runnerID string, payload interface{}) error {
-	ch, exists := RunnerRegistry.Get(runnerID)
-
-	if !exists {
-		return fmt.Errorf("runner not connected")
-	}
-
+func (s *Service) SendToRunner(runnerID string, payload interface{}) error {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
 
-	select {
-	case ch <- string(data):
-		return nil
-	default:
-		return fmt.Errorf("runner channel full")
+	if ok := s.registery.SendToRunner(runnerID, string(data)); !ok {
+		return fmt.Errorf("runner not connected")
 	}
+
+	return nil
 }
 
 func (s *Service) Heartbeat(runnerId string) bool {
@@ -75,4 +69,8 @@ func (s *Service) Heartbeat(runnerId string) bool {
 	}
 
 	return true
+}
+
+func (s *Service) ListRunners(ctx context.Context, userID string) ([]RunnerDTO, error) {
+	return s.respository.ListRunners(ctx, userID)
 }

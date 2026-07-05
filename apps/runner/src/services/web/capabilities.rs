@@ -23,6 +23,18 @@ pub fn create_capabilities(
             caps.add_arg("--disable-gpu")
                 .map_err(|e| OrchestratorError::Service(e.to_string()))?;
 
+            caps.add_arg("--no-first-run")
+                .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+
+            caps.add_arg("--no-default-browser-check")
+                .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+
+            caps.add_arg("--disable-features=TriggerSapShowApplicableProfiles")
+                .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+
+            caps.add_arg("--profile-directory=Default")
+                .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+
             if headless {
                 caps.add_arg("--headless")
                     .map_err(|e| OrchestratorError::Service(e.to_string()))?;

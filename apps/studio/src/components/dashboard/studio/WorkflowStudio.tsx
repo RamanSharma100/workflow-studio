@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import clsx from 'clsx';
+import { FaGlobe, FaTerminal, FaClock, FaCodeBranch, FaTimes } from 'react-icons/fa';
 
 import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 
 import { NodeTree } from './canvas/NodeTree';
 
 import useWorkflow from '@/hooks/useWorkflow';
+import useWorkflowStatusStream from '@/hooks/useWorkflowStatusStream';
 import { WorkflowService } from '@/services/workflow.service';
-import { TreeArrayHelpers } from '@/utils';
 
 const WorkflowStudio = () => {
   const {
@@ -54,52 +56,48 @@ const WorkflowStudio = () => {
     };
   }, [nodes]);
 
-  useEffect(() => {
-    const sse = new EventSource('http://localhost:4000/api/studio/stream');
+  useWorkflowStatusStream(workflowId, nodes, dispatch);
 
-    sse.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        if (data.workflow_id === workflowId) {
-          const updatedNodes = TreeArrayHelpers.updateNodeProperty(
-            nodes,
-            data.step_id,
-            'status',
-            data.status,
-          );
-
-          dispatch({
-            type: 'UPDATE_STEP',
-            payload: updatedNodes,
-          });
-        }
-      } catch {
-        return;
-      }
-    };
-
-    sse.addEventListener('connected', () => {
-      return;
-    });
-
-    return () => sse.close();
-  }, [workflowId, nodes, dispatch]);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [activeAddParentId, setActiveAddParentId] = useState<string | null>(null);
 
   const handleAddChild = async (parentId: string) => {
-    const newStep: WorkflowStep = WorkflowStepSchema.parse({
+    setActiveAddParentId(parentId);
+    setIsAddModalOpen(true);
+  };
+
+  const handleSelectStepToAdd = async (type: string, category: string) => {
+    if (!activeAddParentId) return;
+
+    const newStepData: any = {
       id: uuidv4(),
-      action: 'none',
-      domain: 'terminal',
+      domain: category,
+      action: type,
+      title: `${type.charAt(0).toUpperCase() + type.slice(1)} (${category})`,
       config: {},
       onFail: 'stop',
-      app: 'none',
       position: { x: 0, y: 0 },
-      title: 'New Step',
+      status: 'idle',
+      parentId: activeAddParentId,
       children: [],
-      parentId,
-    });
-    await WorkflowService.addStep(newStep, nodes, dispatch);
+    };
+
+    if (category === 'web') {
+      newStepData.app = 'web';
+    } else if (category === 'os') {
+      newStepData.app = 'os';
+    } else if (category === 'terminal') {
+      newStepData.app = 'none';
+    }
+
+    try {
+      const newStep: WorkflowStep = WorkflowStepSchema.parse(newStepData);
+      await WorkflowService.addStep(newStep, nodes, dispatch);
+      setIsAddModalOpen(false);
+      setActiveAddParentId(null);
+    } catch (e) {
+      console.error('Failed to create step:', e);
+    }
   };
 
   const handleDeleteChild = async (id: string) => {
@@ -118,19 +116,28 @@ const WorkflowStudio = () => {
     const [type, category] = data.split('_');
     if (!type || !category) return;
 
-    const newStep: WorkflowStep = WorkflowStepSchema.parse({
+    const newStepData: any = {
       id: uuidv4(),
       domain: category,
       action: type,
       title: `${type.charAt(0).toUpperCase() + type.slice(1)} (${category})`,
       config: {},
       onFail: 'stop',
-      app: category === 'web' ? 'web' : category === 'os' ? 'os' : 'none',
       position: { x: 0, y: 0 },
       status: 'idle',
       parentId,
       children: [],
-    });
+    };
+
+    if (category === 'web') {
+      newStepData.app = 'web';
+    } else if (category === 'os') {
+      newStepData.app = 'os';
+    } else if (category === 'terminal') {
+      newStepData.app = 'none';
+    }
+
+    const newStep: WorkflowStep = WorkflowStepSchema.parse(newStepData);
     await WorkflowService.addStep(newStep, nodes, dispatch);
   };
 
@@ -151,61 +158,50 @@ const WorkflowStudio = () => {
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onClick={handleCanvasClick}
-        className="relative flex-1 overflow-auto bg-gray-50">
+        className="relative flex-1 overflow-auto bg-surface">
         {/* DOT GRID */}
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="absolute inset-0 pointer-events-none opacity-40 dark:opacity-20"
           style={{
             backgroundImage:
-              'radial-gradient(circle, #d1d5db 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
+              'radial-gradient(circle, #8b5cf6 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
           }}
         />
 
-        <div className="absolute top-4 left-4 z-20 max-w-md rounded-3xl border border-white/10 bg-gray-950/90 p-4 text-white shadow-2xl backdrop-blur-xl">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-400">
-                Workflow execution
-              </p>
-              <h2 className="mt-1 text-lg font-bold">
-                {executionSummary.runningStep
-                  ? `Running: ${executionSummary.runningStep.title}`
-                  : 'Waiting to run'}
-              </h2>
-            </div>
-            <div className="rounded-2xl bg-white/5 px-3 py-2 text-right">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-gray-400">
-                Steps
-              </div>
-              <div className="text-lg font-black">{executionSummary.total}</div>
-            </div>
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-4 px-4 py-2.5 rounded-full border border-border bg-bg/90 backdrop-blur-xl shadow-lg text-text">
+          <div className="flex items-center gap-2 pr-3 border-r border-border">
+            <span className={clsx(
+              "w-2 h-2 rounded-full",
+              executionSummary.runningStep ? "bg-blue-500 animate-pulse" : "bg-text-subtle"
+            )} />
+            <span className="text-xs font-bold whitespace-nowrap">
+              {executionSummary.runningStep
+                ? `Running: ${executionSummary.runningStep.title}`
+                : 'Waiting to run'}
+            </span>
           </div>
-
-          <div className="mt-4 grid grid-cols-4 gap-2 text-center text-[11px] font-bold uppercase tracking-[0.16em]">
-            <div className="rounded-2xl bg-white/5 px-2 py-3">
-              <div className="text-gray-400">Idle</div>
-              <div className="mt-1 text-base text-gray-100">
-                {executionSummary.counts.idle}
-              </div>
+          
+          <div className="flex items-center gap-4 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+            <div className="flex items-center gap-1">
+              <span>Steps:</span>
+              <span className="text-text">{executionSummary.total}</span>
             </div>
-            <div className="rounded-2xl bg-blue-500/15 px-2 py-3">
-              <div className="text-blue-200">Running</div>
-              <div className="mt-1 text-base text-blue-100">
-                {executionSummary.counts.running}
-              </div>
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-surface">
+              <span className="text-text-muted">Idle:</span>
+              <span className="text-text">{executionSummary.counts.idle}</span>
             </div>
-            <div className="rounded-2xl bg-green-500/15 px-2 py-3">
-              <div className="text-green-200">Done</div>
-              <div className="mt-1 text-base text-green-100">
-                {executionSummary.counts.completed}
-              </div>
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <span>Running:</span>
+              <span>{executionSummary.counts.running}</span>
             </div>
-            <div className="rounded-2xl bg-red-500/15 px-2 py-3">
-              <div className="text-red-200">Failed</div>
-              <div className="mt-1 text-base text-red-100">
-                {executionSummary.counts.failed}
-              </div>
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-green-500/10 text-green-600 dark:text-green-400">
+              <span>Done:</span>
+              <span>{executionSummary.counts.completed}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-red-500/10 text-red-600 dark:text-red-400">
+              <span>Failed:</span>
+              <span>{executionSummary.counts.failed}</span>
             </div>
           </div>
         </div>
@@ -223,6 +219,62 @@ const WorkflowStudio = () => {
           ))}
         </div>
       </div>
+
+      {/* STEP SELECTOR POPUP MODAL */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-border bg-bg/95 backdrop-blur-xl p-6 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between pb-4 border-b border-border">
+              <div>
+                <h3 className="text-sm font-black text-text uppercase tracking-wider">
+                  Select Step Type
+                </h3>
+                <p className="text-[11px] text-text-muted font-medium">
+                  Choose a step action to add into your workflow
+                </p>
+              </div>
+              <button
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-text-muted hover:text-text p-1.5 rounded-lg hover:bg-surface transition-colors"
+              >
+                <FaTimes className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-2 max-h-[350px] overflow-y-auto pr-1">
+              {[
+                { category: 'web', type: 'open', label: 'Open Browser (Web)', desc: 'Start an automated web browser session', icon: <FaGlobe className="text-violet-500 w-3.5 h-3.5" /> },
+                { category: 'web', type: 'navigate', label: 'Navigate (Web)', desc: 'Go to a website URL', icon: <FaGlobe className="text-blue-500 w-3.5 h-3.5" /> },
+                { category: 'web', type: 'click', label: 'Click Element (Web)', desc: 'Click a button, link or element', icon: <FaGlobe className="text-indigo-500 w-3.5 h-3.5" /> },
+                { category: 'web', type: 'type', label: 'Type Text (Web)', desc: 'Type text into a form or element', icon: <FaGlobe className="text-emerald-500 w-3.5 h-3.5" /> },
+                { category: 'web', type: 'screenshot', label: 'Screenshot (Web)', desc: 'Capture page screenshot', icon: <FaGlobe className="text-pink-500 w-3.5 h-3.5" /> },
+                { category: 'os', type: 'runCommand', label: 'Run Command (OS)', desc: 'Run a system terminal command', icon: <FaTerminal className="text-purple-500 w-3.5 h-3.5" /> },
+                { category: 'os', type: 'open', label: 'Open App (OS)', desc: 'Open a local app (Chrome, Firefox)', icon: <FaTerminal className="text-gray-500 w-3.5 h-3.5" /> },
+                { category: 'utility', type: 'delay', label: 'Delay (Utility)', desc: 'Pause execution for a custom duration', icon: <FaClock className="text-amber-500 w-3.5 h-3.5" /> },
+                { category: 'logic', type: 'if', label: 'Condition (Logic)', desc: 'Branch execution path based on condition', icon: <FaCodeBranch className="text-cyan-500 w-3.5 h-3.5" /> },
+              ].map((step) => (
+                <button
+                  key={`${step.category}_${step.type}`}
+                  onClick={() => handleSelectStepToAdd(step.type, step.category)}
+                  className="flex items-center gap-3 p-3 w-full rounded-2xl border border-border hover:border-violet-300 dark:hover:border-violet-500/30 hover:bg-violet-500/[0.04] transition-all text-left group"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-surface flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                    {step.icon}
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-text">
+                      {step.label}
+                    </h4>
+                    <p className="text-[10px] text-text-muted mt-0.5 font-medium leading-none">
+                      {step.desc}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

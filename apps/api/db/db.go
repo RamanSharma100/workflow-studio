@@ -26,5 +26,4 @@ func Init() {
 		log.Println("DB not Poolected (maybe you're not using DB):", err)
 		Pool = nil
 	}
-
 }
