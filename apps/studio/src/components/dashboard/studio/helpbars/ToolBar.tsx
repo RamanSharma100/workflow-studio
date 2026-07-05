@@ -23,6 +23,7 @@ const Toolbar = () => {
     state: {
       workflow,
     },
+    dispatch,
   } = useWorkflow();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -39,6 +40,7 @@ const Toolbar = () => {
   });
 
   const handleRun = async () => {
+    dispatch({ type: 'SET_SCREENSHOT', payload: null });
     try {
       await WorkflowService.run(api, workflow, toast);
     } catch (error: any) {
@@ -48,11 +50,11 @@ const Toolbar = () => {
 
 
   return (
-    <div className="flex items-center gap-1 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-gray-200 dark:border-gray-800 p-1.5 rounded-2xl shadow-xl">
-      <div className="flex items-center border-r border-gray-200 dark:border-gray-800 pr-1 mr-1">
+    <div className="flex items-center gap-1 bg-bg/90 backdrop-blur-md border border-border p-1.5 rounded-2xl shadow-xl">
+      <div className="flex items-center border-r border-border pr-1 mr-1">
         <Button
           variant="icon"
-          className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-600 dark:text-gray-400"
+          className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-muted"
           title="Save Workflow"
           onClick={() => saveMutation.mutate()}
           disabled={saveMutation.isPending}>
@@ -67,39 +69,39 @@ const Toolbar = () => {
         </Button>
       </div>
 
-      <div className="flex items-center border-r border-gray-200 dark:border-gray-800 pr-1 mr-1">
+      <div className="flex items-center border-r border-border pr-1 mr-1">
         <Button
           variant="icon"
-          className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-500"
+          className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-subtle"
           title="Undo"
           disabled>
           <FaUndo className="w-3.5 h-3.5" />
         </Button>
         <Button
           variant="icon"
-          className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-500"
+          className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-subtle"
           title="Redo"
           disabled>
           <FaRedo className="w-3.5 h-3.5" />
         </Button>
       </div>
 
-      <div className="flex items-center border-r border-gray-200 dark:border-gray-800 pr-1 mr-1">
+      <div className="flex items-center border-r border-border pr-1 mr-1">
         <Button
           variant="icon"
-          className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-600"
+          className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-muted"
           title="Zoom Out">
           <FaSearchMinus className="w-3.5 h-3.5" />
         </Button>
         <Button
           variant="icon"
-          className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-600"
+          className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-muted"
           title="Zoom In">
           <FaSearchPlus className="w-3.5 h-3.5" />
         </Button>
         <Button
           variant="icon"
-          className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-600"
+          className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-muted"
           title="Fit to Screen">
           <FaExpand className="w-3.5 h-3.5" />
         </Button>
@@ -107,7 +109,7 @@ const Toolbar = () => {
 
       <Button
         variant="icon"
-        className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-gray-600"
+        className="p-2.5 rounded-xl hover:bg-surface transition-all text-text-muted"
         title="Settings">
         <FiSettings className="w-4 h-4" />
       </Button>

@@ -129,6 +129,12 @@ export class WorkflowService {
       );
     }
 
+    if (!workflow.settings?.agentIds || workflow.settings.agentIds.length === 0) {
+      return toast.error(
+        'Please select at least one execution agent target in settings before running the workflow',
+      );
+    }
+
     try {
       const res = await api.post(`/runner/trigger`, {
         session_id: `session_${Date.now()}`,

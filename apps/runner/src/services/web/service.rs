@@ -42,6 +42,34 @@ impl WebService {
         })
     }
 
+    pub async fn capture_screenshot(&self, session_id: &str) -> Option<String> {
+        let driver = self.get_driver(session_id).await.ok()?;
+        let bytes = driver.screenshot_as_png().await.ok()?;
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        Some(STANDARD.encode(bytes))
+    }
+
+    pub async fn get_any_session_id(&self) -> Option<String> {
+        self.session_manager.get_any_session_id().await
+    }
+
+    pub async fn get_session_id_or_fallback(
+        &self,
+        step_session_id: Option<&str>,
+    ) -> Result<String, OrchestratorError> {
+        if let Some(sid) = step_session_id {
+            return Ok(sid.to_string());
+        }
+        self.session_manager
+            .get_any_session_id()
+            .await
+            .ok_or_else(|| {
+                OrchestratorError::Action(
+                    "No active browser session found. Make sure to run 'Open Browser' first.".into(),
+                )
+            })
+    }
+
     async fn create_session(
         &self,
         browser: &str,
@@ -267,7 +295,18 @@ impl WebService {
             .config
             .get("headless")
             .and_then(|v| v.as_bool())
-            .unwrap_or(true);
+            .unwrap_or(false);
+
+        let session_id = if step.action != "open" {
+            let step_session_id = step
+                .config
+                .get("sessionId")
+                .or_else(|| step.config.get("session_id"))
+                .and_then(|v| v.as_str());
+            Some(self.get_session_id_or_fallback(step_session_id).await?)
+        } else {
+            None
+        };
 
         match step.action.as_str() {
             "open" => {
@@ -278,6 +317,11 @@ impl WebService {
                     )
                     .await?;
 
+               println!(
+                    "Created new session: {}",
+                    session_id
+                );
+                
                 Ok(json!({
                     "ok": true,
                     "sessionId": session_id
@@ -285,20 +329,6 @@ impl WebService {
             }
 
             "navigate" => {
-                let session_id = step
-                    .config
-                    .get("sessionId")
-                    .or_else(|| {
-                        step.config.get("session_id")
-                    })
-                    .and_then(|v| v.as_str())
-                    .ok_or(
-                        OrchestratorError::Action(
-                            "Missing sessionId"
-                                .into(),
-                        ),
-                    )?;
-
                 let url = step
                     .config
                     .get("url")
@@ -311,27 +341,13 @@ impl WebService {
                     )?;
 
                 self.navigate(
-                    session_id,
+                    session_id.as_ref().unwrap(),
                     url,
                 )
                 .await
             }
 
             "click" => {
-                let session_id = step
-                    .config
-                    .get("sessionId")
-                    .or_else(|| {
-                        step.config.get("session_id")
-                    })
-                    .and_then(|v| v.as_str())
-                    .ok_or(
-                        OrchestratorError::Action(
-                            "Missing sessionId"
-                                .into(),
-                        ),
-                    )?;
-
                 let selector = step
                     .config
                     .get("selector")
@@ -344,27 +360,13 @@ impl WebService {
                     )?;
 
                 self.click(
-                    session_id,
+                    session_id.as_ref().unwrap(),
                     selector,
                 )
                 .await
             }
 
             "type" => {
-                let session_id = step
-                    .config
-                    .get("sessionId")
-                    .or_else(|| {
-                        step.config.get("session_id")
-                    })
-                    .and_then(|v| v.as_str())
-                    .ok_or(
-                        OrchestratorError::Action(
-                            "Missing sessionId"
-                                .into(),
-                        ),
-                    )?;
-
                 let selector = step
                     .config
                     .get("selector")
@@ -389,7 +391,7 @@ impl WebService {
                     .unwrap_or(true);
 
                 self.type_text(
-                    session_id,
+                    session_id.as_ref().unwrap(),
                     selector,
                     text,
                     clear,
@@ -398,20 +400,6 @@ impl WebService {
             }
 
             "waitForSelector" => {
-                let session_id = step
-                    .config
-                    .get("sessionId")
-                    .or_else(|| {
-                        step.config.get("session_id")
-                    })
-                    .and_then(|v| v.as_str())
-                    .ok_or(
-                        OrchestratorError::Action(
-                            "Missing sessionId"
-                                .into(),
-                        ),
-                    )?;
-
                 let selector = step
                     .config
                     .get("selector")
@@ -424,52 +412,57 @@ impl WebService {
                     )?;
 
                 self.wait_for_selector(
-                    session_id,
+                    session_id.as_ref().unwrap(),
                     selector,
                 )
                 .await
             }
 
             "screenshot" => {
-                let session_id = step
-                    .config
-                    .get("sessionId")
-                    .or_else(|| {
-                        step.config.get("session_id")
-                    })
-                    .and_then(|v| v.as_str())
-                    .ok_or(
-                        OrchestratorError::Action(
-                            "Missing sessionId"
-                                .into(),
-                        ),
-                    )?;
-
                 self.screenshot(
-                    session_id,
+                    session_id.as_ref().unwrap(),
                 )
                 .await
             }
 
             "close" => {
-                let session_id = step
+                self.close_session(
+                    session_id.as_ref().unwrap(),
+                )
+                .await
+            }
+
+            "evaluate" => {
+                let script = step
                     .config
-                    .get("sessionId")
-                    .or_else(|| {
-                        step.config.get("session_id")
-                    })
+                    .get("script")
                     .and_then(|v| v.as_str())
                     .ok_or(
                         OrchestratorError::Action(
-                            "Missing sessionId"
+                            "Missing script"
                                 .into(),
                         ),
                     )?;
 
-                self.close_session(
-                    session_id,
-                )
-                .await
+                let args = step
+                    .config
+                    .get("args")
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+
+                let driver = self.get_driver(session_id.as_ref().unwrap()).await?;
+
+                let res = driver
+                    .execute(script, args)
+                    .await
+                    .map_err(|e| {
+                        OrchestratorError::Action(
+                            e.to_string(),
+                        )
+                    })?;
+
+                Ok(res.json().clone())
             }
 
             _ => Err(

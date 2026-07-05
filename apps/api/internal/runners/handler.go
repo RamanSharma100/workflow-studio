@@ -7,6 +7,8 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"server/db"
+	"server/internal/agents"
 	"server/middleware"
 	"strings"
 	"time"
@@ -15,12 +17,14 @@ import (
 )
 
 type Handler struct {
-	service *Service
+	service      *Service
+	agentService *agents.Service
 }
 
-func NewHandler(service *Service) *Handler {
+func NewHandler(service *Service, agentService *agents.Service) *Handler {
 	return &Handler{
-		service,
+		service:      service,
+		agentService: agentService,
 	}
 }
 
@@ -99,29 +103,83 @@ func (h *Handler) Trigger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.TrimSpace(req.SessionID) == "" {
+		http.Error(w, "session_id is required", http.StatusBadRequest)
+		return
+	}
+
+	if len(req.Workflow) == 0 {
+		http.Error(w, "workflow is required", http.StatusBadRequest)
+		return
+	}
+
+	if len(req.AgentIDs) == 0 {
+		http.Error(w, "at least one agent_id is required", http.StatusBadRequest)
+		return
+	}
+
 	runnerId := r.Context().Value(
-		middleware.ContextKey("runnerID"),
+		middleware.ContextKey(middleware.RunnerIDKey),
 	)
 
-	if runnerId == nil {
+	runnerUUID := r.Context().Value(
+		middleware.ContextKey(middleware.RunnerUUIDKey),
+	)
+
+	if runnerId == nil || runnerUUID == nil {
 		http.Error(w, "runner not found", http.StatusForbidden)
 		return
 	}
 
-	payload := map[string]json.RawMessage{
-		"workflow":   req.Workflow,
-		"session_id": req.SessionID,
-		"agent_ids":  req.AgentIDs,
+	runnerID := runnerId.(string)
+	rnerUUID := runnerUUID.(string)
+
+	resolvedAgentIDs, err := h.agentService.ResolveAgentIDs(
+		r.Context(),
+		rnerUUID,
+		req.AgentIDs,
+	)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 
-	err := SendToRunner(runnerId.(string), payload)
+	req.AgentIDs = resolvedAgentIDs
+
+	var workflowMap map[string]interface{}
+	if err := json.Unmarshal(req.Workflow, &workflowMap); err == nil {
+		if workflowID, ok := workflowMap["id"].(string); ok {
+			if db.Pool != nil {
+				_, dbErr := db.Pool.Exec(r.Context(), `
+					UPDATE workflows
+					SET run_count = run_count + 1,
+					    last_run_at = NOW()
+					WHERE id = $1
+				`, workflowID)
+				if dbErr != nil {
+					fmt.Println("Failed to increment run count:", dbErr)
+				}
+			}
+		}
+	}
+
+	err = h.service.SendToRunner(runnerID, req)
 
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	w.Write([]byte("workflow sent"))
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+
+	json.NewEncoder(w).Encode(TriggerResponse{
+		Message:    "workflow sent",
+		RunnerID:   runnerID,
+		SessionID:  req.SessionID,
+		AgentIDs:   req.AgentIDs,
+		AgentCount: len(req.AgentIDs),
+	})
 
 }
 
@@ -390,7 +448,7 @@ func (h *Handler) Confirm(
 }
 
 func (h *Handler) Heartbeat(w http.ResponseWriter, r *http.Request) {
-	runnerId := r.Context().Value(middleware.ContextKey("runner_id"))
+	runnerId := r.Context().Value(middleware.ContextKey("runnerID"))
 
 	if runnerId == nil {
 		http.Error(w, "runner_id is required", http.StatusBadRequest)
@@ -457,4 +515,21 @@ func (h *Handler) checkRunnerLogin(
 	}
 
 	return existingToken, nil
+}
+
+func (h *Handler) ListRunners(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.ContextKey("userID")).(string)
+	if !ok || userID == "" {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	list, err := h.service.ListRunners(r.Context(), userID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(list)
 }

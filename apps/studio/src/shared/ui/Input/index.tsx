@@ -35,13 +35,11 @@ const Input = ({
         onChange={onChange}
         placeholder={placeholder}
         className={clsx(
-          'px-3 py-2 border rounded-md bg-transparent text-text border-border focus:outline-none focus:ring-2 focus:ring-text',
+          'px-3 py-2 border rounded-md bg-bg text-text border-border placeholder:text-text-subtle focus:outline-none focus:ring-2 focus:ring-primary transition-colors',
           className,
           {
             'border-red-500 focus:ring-red-500': error,
             'opacity-50 cursor-not-allowed': disabled,
-            'focus:border-primary': !error && !disabled,
-            'focus:border-border': error && !disabled,
           }
         )}
         disabled={disabled}

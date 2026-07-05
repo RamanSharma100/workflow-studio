@@ -60,6 +60,11 @@ impl SessionManager {
             )))
     }
 
+    pub async fn get_any_session_id(&self) -> Option<String> {
+        let guard = self.sessions.lock().await;
+        guard.keys().next().cloned()
+    }
+
     pub async fn close_session(
         &self,
         session_id: &str,

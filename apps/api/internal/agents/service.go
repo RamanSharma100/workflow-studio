@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -130,6 +131,82 @@ func (s *Service) Delete(
 		runnerID,
 		id,
 	)
+}
+
+func (s *Service) ResolveAgentIDs(
+	ctx context.Context,
+	runnerID string,
+	requested []string,
+) ([]string, error) {
+	agents, err := s.repository.List(
+		ctx,
+		runnerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	agentByID := make(map[string]AgentDTO, len(agents))
+	for _, agent := range agents {
+		dto := *ToDTO(&agent)
+		agentByID[dto.ID] = dto
+	}
+
+	isRunnable := func(agent AgentDTO) bool {
+		return agent.Enabled && agent.Status != "revoked"
+	}
+
+	resolveRequested := func(ids []string) ([]string, error) {
+		resolved := make([]string, 0, len(ids))
+		seen := make(map[string]struct{}, len(ids))
+
+		for _, id := range ids {
+			agent, ok := agentByID[id]
+			if !ok {
+				return nil, fmt.Errorf("agent not found: %s", id)
+			}
+
+			if !isRunnable(agent) {
+				return nil, fmt.Errorf("agent is not runnable: %s", id)
+			}
+
+			if _, exists := seen[id]; exists {
+				continue
+			}
+
+			seen[id] = struct{}{}
+			resolved = append(resolved, id)
+		}
+
+		return resolved, nil
+	}
+
+	if len(requested) == 0 {
+		resolved := make([]string, 0, len(agents))
+		for _, agent := range agents {
+			dto := *ToDTO(&agent)
+			if isRunnable(dto) {
+				resolved = append(resolved, dto.ID)
+			}
+		}
+
+		if len(resolved) == 0 {
+			return nil, errors.New("no runnable agents available")
+		}
+
+		return resolved, nil
+	}
+
+	resolved, err := resolveRequested(requested)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(resolved) == 0 {
+		return nil, errors.New("no valid agents provided")
+	}
+
+	return resolved, nil
 }
 
 func ToDTO(agent *Agent) *AgentDTO {

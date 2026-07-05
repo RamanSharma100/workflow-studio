@@ -98,7 +98,7 @@ const Sidebar = ({
   return (
     <aside
       className={clsx(
-        'min-h-screen bg-bg dark:bg-bg-dark shadow-lg flex flex-col transition-all',
+        'min-h-screen bg-bg shadow-lg flex flex-col transition-all',
         'md:w-sidebar-width transition-all',
         position === 'right' ? 'right-0' : 'left-0',
         open ? 'block' : 'hidden',
@@ -112,7 +112,7 @@ const Sidebar = ({
       {...props}>
       <div
         className={clsx(
-          'p-3 md:p-4 text-lg md:text-xl font-bold flex items-center text-text dark:text-text-dark',
+          'p-3 md:p-4 text-lg md:text-xl font-bold flex items-center text-text',
           props.logoclassname
         )}
         style={props.logostyle}>
@@ -127,8 +127,8 @@ const Sidebar = ({
               key={label}
               to={href}
               className={clsx(
-                'flex items-center px-3 py-2.5 mx-1 mb-1 text-sm text-text dark:text-dark hover:bg-surface dark:hover:bg-surface-dark transition rounded-lg',
-                active && 'bg-surface dark:bg-surface-dark',
+                'flex items-center px-3 py-2.5 mx-1 mb-1 text-sm text-text hover:bg-surface transition rounded-lg',
+                active && 'bg-surface font-semibold',
                 props.navitemclassname
               )}
               style={props.navitemstyle}
@@ -146,8 +146,8 @@ const Sidebar = ({
             <button
               key={label}
               className={clsx(
-                'flex items-center w-full px-3 py-2.5 mx-1 mb-1 text-sm text-text dark:text-text-dark hover:bg-surface dark:hover:bg-surface-dark transition text-left rounded-lg',
-                active && 'bg-surface dark:bg-dark',
+                'flex items-center w-full px-3 py-2.5 mx-1 mb-1 text-sm text-text hover:bg-surface transition text-left rounded-lg',
+                active && 'bg-surface font-semibold',
                 props.navitemclassname
               )}
               style={props.navitemstyle}

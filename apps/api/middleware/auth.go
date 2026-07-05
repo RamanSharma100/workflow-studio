@@ -26,15 +26,16 @@ type RefreshTokenResponse struct {
 }
 
 const (
-	UserIDKey   ContextKey = "userID"
-	RunnerIDKey ContextKey = "runnerID"
+	UserIDKey     ContextKey = "userID"
+	RunnerIDKey   ContextKey = "runnerName"
+	RunnerUUIDKey ContextKey = "runnerUUID"
 )
 
 func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenResponse, error) {
 
 	var refreshToken string
 	err := db.QueryRow(context.Background(), `
-		SELECT refresh_token FROM agents WHERE name = $1 AND revoked = false
+		SELECT refresh_token FROM runners WHERE name = $1 AND revoked = false
 	`, agentID).Scan(&refreshToken)
 
 	if err != nil {
@@ -71,7 +72,7 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 
 	var userID string
 	err = db.QueryRow(context.Background(), `
-		SELECT user_id FROM agents WHERE name = $1 AND revoked = false
+		SELECT user_id FROM runners WHERE name = $1 AND revoked = false
 	`, agentID).Scan(&userID)
 
 	if err != nil {
@@ -79,7 +80,7 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 	}
 
 	_, err = db.Exec(context.Background(), `
-		UPDATE agents SET revoked = true, refresh_token = NULL, active = false
+		UPDATE runners SET revoked = true, refresh_token = NULL, active = false
 		WHERE name = $1 AND revoked = false AND user_id = $2
 	`, agentID, userID)
 
@@ -108,12 +109,12 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 	}
 
 	_, err = db.Exec(context.Background(), `
-		INSERT INTO agents (name, user_id, token_hash, expires_at, refresh_token)
+		INSERT INTO runners (name, user_id, token_hash, expires_at, refresh_token)
 		VALUES ($1, $2, $3, $4, $5)
 	`, agentID, userID, token, tokenExpires, newRefreshToken)
 
 	if err != nil {
-		return RefreshTokenResponse{}, errors.New("failed to insert new agent: " + err.Error())
+		return RefreshTokenResponse{}, errors.New("failed to insert new runner: " + err.Error())
 	}
 
 	return RefreshTokenResponse{
@@ -151,12 +152,13 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 			}
 
 			var onlineRunner string
+			var onlineRunnerUUID string
 
 			err = db.QueryRow(r.Context(), `
-				SELECT name FROM runners 
+				SELECT name, id FROM runners 
 				WHERE user_id=$1 AND revoked=false AND status='online'
 				LIMIT 1
-			`, userID).Scan(&onlineRunner)
+			`, userID).Scan(&onlineRunner, &onlineRunnerUUID)
 
 			if err != nil {
 				log.Printf("Database error: %v", err)
@@ -173,6 +175,7 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 			ctx := r.Context()
 			ctx = context.WithValue(ctx, ContextKey(UserIDKey), userID)
 			ctx = context.WithValue(ctx, ContextKey(RunnerIDKey), onlineRunner)
+			ctx = context.WithValue(ctx, ContextKey(RunnerUUIDKey), onlineRunnerUUID)
 			r = r.WithContext(ctx)
 
 			h.ServeHTTP(w, r)
@@ -211,31 +214,31 @@ func ValidateRunnerToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 				return
 			}
 
+			var exists string
 			if db != nil {
-				var exists bool
-
 				err := db.QueryRow(r.Context(),
-					`SELECT EXISTS(
-						SELECT 1 FROM runners 
+					`SELECT id FROM runners 
 						WHERE name=$1 AND revoked=false
-					)`,
+					`,
 					runnerID,
 				).Scan(&exists)
 
 				if err != nil {
+					fmt.Println("❌ Database error:", err)
 					http.Error(w, "database error", http.StatusInternalServerError)
 					return
 				}
 
-				if !exists {
+				if exists == "" {
 					fmt.Println("❌ Runner not found or revoked:", runnerID)
 					http.Error(w, "unauthorized", http.StatusUnauthorized)
 					return
 				}
 			}
 
-			ctx := context.WithValue(r.Context(), ContextKey(RunnerIDKey), runnerID)
-
+			ctx := r.Context()
+			ctx = context.WithValue(ctx, ContextKey(RunnerIDKey), runnerID)
+			ctx = context.WithValue(ctx, ContextKey(RunnerUUIDKey), exists)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

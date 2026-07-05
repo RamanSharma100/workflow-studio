@@ -116,7 +116,7 @@ export const NodeTree = ({
               <div className="relative flex items-start justify-center w-full">
                 {/* Horizontal bridge */}
                 <div
-                  className="absolute top-0 h-px bg-gray-300"
+                  className="absolute top-0 h-[2px] bg-gradient-to-r from-violet-500/80 to-indigo-500/80 shadow-[0_0_6px_rgba(139,92,246,0.2)]"
                   style={{
                     left: `calc(50% - ${(node.children.length - 1) * 80}px)`,
                     width: `${(node.children.length - 1) * 160}px`,
@@ -125,7 +125,7 @@ export const NodeTree = ({
                 <div className="flex flex-row gap-20 items-start">
                   {node.children.map((child: WorkflowStep) => (
                     <div key={child.id} className="flex flex-col items-center">
-                      <div className="w-px h-8 bg-gray-300" />
+                      <div className="w-[2px] h-8 bg-gradient-to-b from-violet-500/80 to-indigo-500/80" />
                       <NodeTree
                         node={child}
                         onAddChild={onAddChild}
@@ -153,8 +153,10 @@ export const NodeTree = ({
   );
 };
 
-const ConnectionLine = () => <div className="w-px h-14 bg-gray-300" />;
+const ConnectionLine = () => (
+  <div className="w-0.5 h-14 bg-gradient-to-b from-violet-500/80 to-indigo-500/80 shadow-[0_0_8px_rgba(139,92,246,0.3)]" />
+);
 
 const DashedTail = () => (
-  <div className="w-px h-12 border-l border-dashed border-gray-300" />
+  <div className="w-0.5 h-12 border-l-2 border-dashed border-violet-400/40" />
 );

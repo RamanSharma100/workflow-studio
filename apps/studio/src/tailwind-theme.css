@@ -26,15 +26,6 @@
     --color-text-muted: var(--color-text-muted);
     --color-text-subtle: var(--color-text-subtle);
 
-    /* Dark Mode */
-    --color-bg-dark: var(--color-bg-dark);
-    --color-surface-dark: var(--color-surface-dark);
-    --color-card-dark: var(--color-card-dark);
-    --color-border-dark: var(--color-border-dark);
-    --color-text-dark: var(--color-text-dark);
-    --color-text-muted-dark: var(--color-text-muted-dark);
-    --color-text-subtle-dark: var(--color-text-subtle-dark);
-
     --color-success: var(--color-success);
     --color-warning: var(--color-warning);
     --color-error: var(--color-error);

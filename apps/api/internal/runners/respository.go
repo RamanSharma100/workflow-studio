@@ -197,3 +197,39 @@ func (repo *Repository) UpdateRunnerTokens(
 
 	return err
 }
+
+func (repo *Repository) ListRunners(ctx context.Context, userID string) ([]RunnerDTO, error) {
+	rows, err := repo.db.Query(ctx, `
+		SELECT id, name, status, os, last_seen_at, runner_meta
+		FROM runners
+		WHERE user_id = $1
+		ORDER BY created_at DESC
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []RunnerDTO
+	for rows.Next() {
+		var r RunnerDTO
+		var lastSeen time.Time
+		var meta *map[string]interface{}
+		var osList []string
+
+		err := rows.Scan(&r.ID, &r.Name, &r.Status, &osList, &lastSeen, &meta)
+		if err != nil {
+			return nil, err
+		}
+		r.LastSeenAt = lastSeen
+		r.OS = osList
+		if meta != nil {
+			r.Meta = *meta
+		} else {
+			r.Meta = make(map[string]interface{})
+		}
+		list = append(list, r)
+	}
+
+	return list, nil
+}

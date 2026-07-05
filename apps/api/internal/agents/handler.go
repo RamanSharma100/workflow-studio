@@ -30,8 +30,10 @@ func (h *Handler) List(
 
 	runnerID, ok := r.Context().
 		Value(middleware.ContextKey("runnerID")).(string)
+	runnerUUID, ok := r.Context().
+		Value(middleware.ContextKey("runnerUUID")).(string)
 
-	if !ok || runnerID == "" {
+	if !ok || (runnerID == "" && runnerUUID == "") {
 		http.Error(
 			w,
 			"unauthorized",
@@ -42,7 +44,7 @@ func (h *Handler) List(
 
 	agents, err := h.service.List(
 		r.Context(),
-		runnerID,
+		runnerUUID,
 	)
 
 	if err != nil {
@@ -116,24 +118,28 @@ func (h *Handler) Create(
 	r *http.Request,
 ) {
 
-	runnerID, ok := r.Context().
-		Value(middleware.ContextKey("runnerID")).(string)
-
-	if !ok || runnerID == "" {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
-		return
-	}
-
 	var req CreateAgentDTO
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(
 			w,
 			"invalid request body",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	runnerID := req.RunnerID
+	if runnerID == "" {
+		if val, ok := r.Context().Value(middleware.ContextKey("runnerID")).(string); ok {
+			runnerID = val
+		}
+	}
+
+	if runnerID == "" {
+		http.Error(
+			w,
+			"runner_id is required",
 			http.StatusBadRequest,
 		)
 		return

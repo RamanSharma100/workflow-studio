@@ -1,6 +1,7 @@
 package agents
 
 type CreateAgentDTO struct {
+	RunnerID     string                 `json:"runner_id"`
 	Name         string                 `json:"name"`
 	Description  string                 `json:"description,omitempty"`
 	Type         string                 `json:"type,omitempty"`

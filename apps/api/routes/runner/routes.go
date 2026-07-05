@@ -3,6 +3,7 @@ package routes_runner
 import (
 	"net/http"
 	"server/db"
+	"server/internal/agents"
 	"server/internal/runners"
 
 	"server/middleware"
@@ -13,9 +14,11 @@ import (
 func RegisterRoutes(api *mux.Router) {
 	registery := runners.NewRegistry()
 	respository := runners.NewRepository(db.Pool)
+	agentRepository := agents.NewRepository(db.Pool)
 
 	service := runners.NewService(registery, respository)
-	handler := runners.NewHandler(service)
+	agentService := agents.NewService(agentRepository)
+	handler := runners.NewHandler(service, agentService)
 
 	protected := api.PathPrefix("/runner").Subrouter()
 	protected.Use(middleware.ValidateRunnerToken(db.Pool))
@@ -25,6 +28,7 @@ func RegisterRoutes(api *mux.Router) {
 	trigger := api.PathPrefix("/runner").Subrouter()
 	trigger.Use(middleware.ValidateUserToken(db.Pool))
 	trigger.Use(middleware.AttachRunnerContext(db.Pool))
+	trigger.HandleFunc("/list", handler.ListRunners).Methods(http.MethodGet)
 	trigger.HandleFunc("/trigger", handler.Trigger).Methods(http.MethodPost)
 	trigger.HandleFunc(
 		"/confirm",

@@ -38,27 +38,6 @@ const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
 };
 
 const getInitialState = (workflowData?: WorkflowData): FlowState => {
-  const storageKey = workflowData?.id
-    ? `${STORAGE_PREFIX}:${workflowData.id}`
-    : null;
-
-  if (typeof window !== 'undefined' && storageKey) {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        const parsed = JSON.parse(stored) as FlowState;
-        if (parsed?.workflow?.id === workflowData?.id) {
-          return parsed;
-        }
-      }
-    } catch (error) {
-      console.warn(
-        'Failed to restore workflow state from localStorage:',
-        error,
-      );
-    }
-  }
-
   return {
     workflow: {
       id: workflowData?.id || uuidv4(),
@@ -74,6 +53,7 @@ const getInitialState = (workflowData?: WorkflowData): FlowState => {
       },
     } as unknown as Workflow, // Keep as Workflow for components expecting it
     selectedStepId: null,
+    screenshot: null,
   };
 };
 
@@ -103,6 +83,9 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
     case 'SET_SELECTED_STEP':
       return { ...state, selectedStepId: action.payload };
 
+    case 'SET_SCREENSHOT':
+      return { ...state, screenshot: action.payload };
+
     default:
       return state;
   }
@@ -123,16 +106,7 @@ const WorkflowProvider = ({
     getInitialState(initialWorkflow),
   );
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
 
-    const storageKey = `${STORAGE_PREFIX}:${state.workflow.id}`;
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(state));
-    } catch (error) {
-      console.warn('Failed to persist workflow state:', error);
-    }
-  }, [state]);
 
   // Update state if initialWorkflow changes on the fly
   useEffect(() => {

@@ -29,12 +29,12 @@ const NodeItem = ({ type, label, icon, category }: NodeItemProps) => {
       onDragStart={handleDragStart}
       className={clsx(
         'group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-grab active:cursor-grabbing',
-        'hover:bg-gray-100 transition-colors duration-150',
+        'hover:bg-surface transition-colors duration-150',
       )}>
-      <div className="w-9 h-9 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center group-hover:scale-105 transition-transform flex-shrink-0">
+      <div className="w-9 h-9 rounded-lg bg-surface border border-border flex items-center justify-center group-hover:scale-105 transition-transform flex-shrink-0">
         {icon}
       </div>
-      <span className="text-sm font-medium text-gray-700">{label}</span>
+      <span className="text-sm font-medium text-text">{label}</span>
     </div>
   );
 };
@@ -50,8 +50,8 @@ const Section = ({
 }) => (
   <div className="space-y-1">
     <div className="flex items-center gap-2 px-3 py-1.5">
-      <div className="text-gray-400 text-xs">{icon}</div>
-      <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+      <div className="text-text-muted text-xs">{icon}</div>
+      <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted">
         {title}
       </span>
     </div>
@@ -61,18 +61,24 @@ const Section = ({
 
 const NodeSidebar = () => {
   return (
-    <div className="h-full flex flex-col bg-white border-r border-gray-200">
+    <div className="h-full flex flex-col bg-bg border-r border-border">
       {/* HEADER */}
-      <div className="px-4 py-4 border-b border-gray-100 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
-          <FaCodeBranch className="text-gray-500 w-4 h-4" />
+      <div className="px-4 py-4 border-b border-border flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-surface border border-border flex items-center justify-center">
+          <FaCodeBranch className="text-text-muted w-4 h-4" />
         </div>
-        <p className="text-sm text-gray-500">Drag nodes into workspace</p>
+        <p className="text-sm text-text-muted">Drag nodes into workspace</p>
       </div>
 
       {/* BODY */}
       <div className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
         <Section title="Web" icon={<FaGlobe />}>
+          <NodeItem
+            type="open"
+            label="Open Browser"
+            icon={<FaGlobe className="text-violet-500 w-4 h-4" />}
+            category="web"
+          />
           <NodeItem
             type="navigate"
             label="Navigate"
@@ -109,7 +115,7 @@ const NodeSidebar = () => {
           <NodeItem
             type="open"
             label="Open App"
-            icon={<FaCogs className="text-gray-500 w-4 h-4" />}
+            icon={<FaCogs className="text-text-muted w-4 h-4" />}
             category="os"
           />
         </Section>
@@ -134,12 +140,12 @@ const NodeSidebar = () => {
       </div>
 
       {/* FOOTER */}
-      <div className="p-4 border-t border-gray-100">
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-          <p className="text-[10px] uppercase tracking-widest text-gray-500 font-bold">
+      <div className="p-4 border-t border-border">
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <p className="text-[10px] uppercase tracking-widest text-text-muted font-bold">
             Workflow Studio
           </p>
-          <p className="mt-1 text-xs text-gray-400 leading-relaxed">
+          <p className="mt-1 text-xs text-text-subtle leading-relaxed">
             Premium automation workspace with AI-powered workflows.
           </p>
         </div>

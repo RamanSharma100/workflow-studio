@@ -20,35 +20,14 @@
     --color-accent-2: #3B82F6;
     /* blue-500 */
 
-    /* Light Theme */
+    /* Light Theme — active tokens */
     --color-bg: #ffffff;
     --color-surface: #f9fafb;
-    /* gray-50 */
     --color-card: #f3f4f6;
-    /* gray-100 */
     --color-border: #e5e7eb;
-    /* gray-200 */
     --color-text: #111827;
-    /* gray-900 */
     --color-text-muted: #6b7280;
-    /* gray-500 */
     --color-text-subtle: #9ca3af;
-    /* gray-400 */
-
-    /* dark mode  */
-    --color-bg-dark: #030712;
-    /* gray-950 */
-    --color-surface-dark: #111827;
-    /* gray-900 */
-    --color-card-dark: #1f2937;
-    /* gray-800 */
-    --color-border-dark: #374151;
-    /* gray-700 */
-    --color-text-dark: #f9fafb;
-    /* gray-50 */
-    --color-text-muted-dark: #d1d5db;
-    /* gray-300 */
-    --color-text-subtle-dark: #9ca3af;
 
     /* Status */
     --color-success: #22c55e;
@@ -149,4 +128,15 @@
     --animate-slide-up: slideUp 0.3s ease-in-out;
     --animate-pulse: pulse 2s infinite;
     --animate-spin: spin 1s linear infinite;
+}
+
+/* Dark mode — swap semantic tokens when data-theme="dark" is set on html */
+[data-theme=dark] {
+    --color-bg: #030712;
+    --color-surface: #111827;
+    --color-card: #1f2937;
+    --color-border: #374151;
+    --color-text: #f9fafb;
+    --color-text-muted: #d1d5db;
+    --color-text-subtle: #9ca3af;
 }

@@ -299,7 +299,7 @@ impl ChromiumProvisioner {
 
             "windows" => {
                 format!(
-                    "{}/chromedriver_win32/chromedriver.exe",
+                    "{}/chromedriver-win64/chromedriver.exe",
                     self.base_dir
                 )
             }
@@ -314,31 +314,14 @@ impl ChromiumProvisioner {
         };
 
         if Path::new(&source).exists() {
-            if cfg!(target_os = "windows") {
-                Command::new("cmd")
-                    .arg("/C")
-                    .arg("move")
-                    .arg(&source)
-                    .arg(self.driver_binary())
-                    .status()
-                    .await
-                    .map_err(|e| {
-                        OrchestratorError::Service(
-                            e.to_string(),
-                        )
-                    })?;
-            } else {
-                Command::new("mv")
-                    .arg(&source)
-                    .arg(self.driver_binary())
-                    .status()
-                    .await
-                    .map_err(|e| {
-                        OrchestratorError::Service(
-                            e.to_string(),
-                        )
-                    })?;
-            }
+            tokio::fs::rename(&source, self.driver_binary())
+                .await
+                .map_err(|e| {
+                    OrchestratorError::Service(format!(
+                        "Failed to rename/move chromedriver binary: {}",
+                        e
+                    ))
+                })?;
         }
 
         Ok(())
@@ -464,7 +447,7 @@ impl ChromiumProvisioner {
                     ),
 
                     driver_binary: format!(
-                        "{}/chromedriver-win64/chromedriver.exe",
+                        "{}/chromedriver.exe",
                         base_dir
                     ),
                 })

@@ -1,11 +1,31 @@
 package runners
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 type TriggerRequest struct {
 	Workflow  json.RawMessage `json:"workflow"`
-	SessionID json.RawMessage `json:"session_id"`
-	AgentIDs  json.RawMessage `json:"agent_ids,omitempty"`
+	SessionID string          `json:"session_id"`
+	AgentIDs  []string        `json:"agent_ids,omitempty"`
+}
+
+type RunnerDTO struct {
+	ID         string                 `json:"id"`
+	Name       string                 `json:"name"`
+	Status     string                 `json:"status"`
+	OS         []string               `json:"os"`
+	LastSeenAt time.Time              `json:"last_seen_at"`
+	Meta       map[string]interface{} `json:"runner_meta,omitempty"`
+}
+
+type TriggerResponse struct {
+	Message    string   `json:"message"`
+	RunnerID   string   `json:"runner_id"`
+	SessionID  string   `json:"session_id"`
+	AgentIDs   []string `json:"agent_ids,omitempty"`
+	AgentCount int      `json:"agent_count"`
 }
 
 type InitRunnerEvent struct {
