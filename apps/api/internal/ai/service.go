@@ -1,6 +1,14 @@
 package ai
 
-import "strings"
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"server/internal/ai/templates"
+)
 
 type Service struct{}
 
@@ -8,57 +16,118 @@ func NewService() *Service {
 	return &Service{}
 }
 
-func (s *Service) Chat(message string) ChatResponse {
-
-	resp := ChatResponse{
-		Content: "I see you want to automate '" +
-			message +
-			"'. I recommend starting with a Browser node.",
-	}
-
-	lowerText := strings.ToLower(message)
-
-	if strings.Contains(lowerText, "login") ||
-		strings.Contains(lowerText, "web") {
-
-		resp.Content =
-			"To automate login, add navigation and typing steps."
-
-		resp.HasAction = true
-
-		resp.Steps = []WorkflowStep{
-			{
-				Domain: "web",
-				Action: "navigate",
-				Title:  "Open Login Page",
-				Config: map[string]interface{}{
-					"url": "https://example.com/login",
-				},
-			},
-		}
-
-		return resp
-	}
-
-	if strings.Contains(lowerText, "system") ||
-		strings.Contains(lowerText, "command") {
-
-		resp.Content =
-			"For system automation use Run Command node."
-
-		resp.HasAction = true
-
-		resp.Steps = []WorkflowStep{
-			{
-				Domain: "os",
-				Action: "runCommand",
-				Title:  "Run Shell Script",
-				Config: map[string]interface{}{
-					"command": "ls -la",
-				},
-			},
+func (s *Service) Chat(message string, currentWorkflow interface{}) ChatResponse {
+	apiKey := os.Getenv("GEMINI_API_KEY")
+	if apiKey == "" {
+		return ChatResponse{
+			Content:   "Error: GEMINI_API_KEY environment variable is not set. Please set your Gemini API key in apps/api/.env.",
+			HasAction: false,
 		}
 	}
 
-	return resp
+	models := []string{
+		os.Getenv("GEMINI_MODEL"),
+		"gemini-3.6-flash",
+		"gemini-3.5-flash",
+		"gemini-3.5-flash-lite",
+		"gemini-2.5-flash",
+		"gemini-2.0-flash",
+	}
+
+	var lastErr string
+
+	for _, model := range models {
+		if model == "" {
+			continue
+		}
+
+		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", model, apiKey)
+
+		payload := map[string]interface{}{
+			"system_instruction": map[string]interface{}{
+				"parts": []interface{}{
+					map[string]interface{}{
+						"text": templates.MasterPrompt,
+					},
+				},
+			},
+			"contents": []interface{}{
+				map[string]interface{}{
+					"role": "user",
+					"parts": []interface{}{
+						map[string]interface{}{
+							"text": templates.BuildUserPrompt(message, currentWorkflow),
+						},
+					},
+				},
+			},
+			"generationConfig": map[string]interface{}{
+				"responseMimeType": "application/json",
+				"temperature":      0.2,
+			},
+		}
+
+		jsonPayload, err := json.Marshal(payload)
+		if err != nil {
+			lastErr = fmt.Sprintf("Failed to marshal Gemini payload: %v", err)
+			continue
+		}
+
+		resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonPayload))
+		if err != nil {
+			lastErr = fmt.Sprintf("Failed to contact Gemini API: %v", err)
+			continue
+		}
+
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			lastErr = fmt.Sprintf("Model %s error (status %d): %s", model, resp.StatusCode, string(bodyBytes))
+			continue
+		}
+
+		var geminiResp struct {
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						Text string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
+		}
+
+		if err := json.Unmarshal(bodyBytes, &geminiResp); err != nil {
+			lastErr = fmt.Sprintf("Failed to decode response from model %s: %v", model, err)
+			continue
+		}
+
+		if len(geminiResp.Candidates) == 0 || len(geminiResp.Candidates[0].Content.Parts) == 0 {
+			lastErr = fmt.Sprintf("Model %s returned an empty response.", model)
+			continue
+		}
+
+		rawJSON := geminiResp.Candidates[0].Content.Parts[0].Text
+
+		var chatResp ChatResponse
+		if err := json.Unmarshal([]byte(rawJSON), &chatResp); err != nil {
+			cleaned := rawJSON
+			if idx := bytes.Index([]byte(cleaned), []byte("{")); idx >= 0 {
+				if lastIdx := bytes.LastIndex([]byte(cleaned), []byte("}")); lastIdx > idx {
+					cleaned = cleaned[idx : lastIdx+1]
+				}
+			}
+			if err2 := json.Unmarshal([]byte(cleaned), &chatResp); err2 != nil {
+				lastErr = fmt.Sprintf("Failed to parse JSON output: %v\nRaw output: %s", err, rawJSON)
+				continue
+			}
+		}
+
+		return chatResp
+	}
+
+	return ChatResponse{
+		Content:   fmt.Sprintf("Failed to generate workflow via Gemini API. Details: %s", lastErr),
+		HasAction: false,
+	}
 }

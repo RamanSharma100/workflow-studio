@@ -62,7 +62,6 @@ func (c *Cache) Delete(key string) {
 	delete(c.items, key)
 }
 
-// Clear matching prefix
 func (c *Cache) ClearPrefix(prefix string) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()

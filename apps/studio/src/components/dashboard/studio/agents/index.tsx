@@ -4,16 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
-  FaCircleCheck,
+  FaCheckCircle as FaCircleCheck,
   FaPlus,
   FaServer,
   FaSpinner,
   FaTrash,
-} from 'react-icons/fa6';
+} from 'react-icons/fa';
 
 import useAPI from '@/hooks/useAPI';
 import useToast from '@/hooks/useToast';
 import { Button, Card, Field } from '@/shared';
+import { AgentService } from '@/services/agent.service';
 import type { AgentDTO, agentFormSchema } from './schema';
 
 type AgentFormValues = z.infer<typeof agentFormSchema>;
@@ -44,10 +45,7 @@ const Agents = () => {
 
   const { data: runners = [], isLoading: runnersLoading } = useQuery<any[]>({
     queryKey: ['runner-list'],
-    queryFn: async () => {
-      const result = await api.get('/runner/list');
-      return Array.isArray(result) ? result : (result?.data ?? []);
-    },
+    queryFn: () => AgentService.getRunners(api),
   });
 
   const runnerId = form.watch('runnerId');
@@ -65,15 +63,12 @@ const Agents = () => {
     refetch,
   } = useQuery<AgentDTO[]>({
     queryKey: ['studio-agents'],
-    queryFn: async () => {
-      const result = await api.get('/agents');
-      return Array.isArray(result) ? result : (result?.data ?? []);
-    },
+    queryFn: () => AgentService.getAll(api),
   });
 
   const createMutation = useMutation({
     mutationFn: async (values: AgentFormValues) => {
-      return await api.post('/agents', {
+      return await AgentService.create(api, {
         runner_id: values.runnerId,
         name: values.name.trim(),
         description: values.description?.trim() || '',
@@ -99,9 +94,7 @@ const Agents = () => {
 
   const toggleMutation = useMutation({
     mutationFn: async (agent: AgentDTO) => {
-      return await api.put(`/agents/${agent.id}`, {
-        enabled: !agent.enabled,
-      });
+      return await AgentService.toggleStatus(api, agent.id, !agent.enabled);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['studio-agents'] });
@@ -116,7 +109,7 @@ const Agents = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (agent: AgentDTO) => {
-      return await api.delete(`/agents/${agent.id}`);
+      return await AgentService.delete(api, agent.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['studio-agents'] });

@@ -1,10 +1,9 @@
 import { FaPlus, FaTrash } from 'react-icons/fa';
 import { useState } from 'react';
 import clsx from 'clsx';
+import { motion } from 'framer-motion';
 
-// import { Button } from '../../../../shared';
 import type { WorkflowStep } from '../../../../models/workflow';
-
 import Node from './Node';
 
 export const NodeTree = ({
@@ -24,6 +23,12 @@ export const NodeTree = ({
   const isEnd = node.title === 'End';
   const hasChildren = node.children && node.children.length > 0;
   const isMultiChild = hasChildren && node.children.length > 1;
+  const isLoop = node.action === 'loop';
+  const isIf = node.action === 'if';
+
+  const isExecuting =
+    node.status === 'running' ||
+    (node.children && node.children.some((c) => c.status === 'running'));
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -43,7 +48,6 @@ export const NodeTree = ({
 
   return (
     <div className="relative flex flex-col items-center">
-      {/* group scoped to node-wrap so hover only fires on this card */}
       <div
         className="group relative"
         onDragOver={handleDragOver}
@@ -57,10 +61,9 @@ export const NodeTree = ({
               : 'bg-transparent',
           )}>
           <div className="relative z-10 p-3">
-            <Node {...node} />
+            <Node {...node} isRunning={node.status === 'running'} />
           </div>
 
-          {/* FLOATING ACTIONS */}
           {!isEnd && (
             <div
               className={clsx(
@@ -106,15 +109,65 @@ export const NodeTree = ({
         </div>
       </div>
 
-      {/* CHILDREN */}
       {hasChildren ? (
         <div className="flex flex-col items-center w-full">
-          <ConnectionLine />
+          <ConnectionLine isExecuting={isExecuting} />
 
-          {isMultiChild ? (
+          {isLoop ? (
+            <div className="flex flex-col items-center px-10 py-8 rounded-[2.5rem] border-2 border-dashed border-violet-500/35 bg-violet-500/[0.02] dark:bg-violet-400/[0.01] shadow-inner relative min-w-[340px]">
+              <div className="absolute -top-3 left-8 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[9px] font-black uppercase tracking-widest shadow-md">
+                Loop Body
+              </div>
+              <NodeTree
+                node={node.children[0]}
+                onAddChild={onAddChild}
+                onDeleteChild={onDeleteChild}
+                onDropOnNode={onDropOnNode}
+              />
+            </div>
+          ) : isIf ? (
+            node.children.length === 1 ? (
+              <div className="flex flex-col items-center px-10 py-8 rounded-[2.5rem] border-2 border-dashed border-emerald-500/35 bg-emerald-500/[0.02] dark:bg-emerald-400/[0.01] shadow-inner relative min-w-[340px]">
+                <div className="absolute -top-3 left-8 px-3 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black uppercase tracking-widest shadow-md">
+                  IF (True) Branch
+                </div>
+                <NodeTree
+                  node={node.children[0]}
+                  onAddChild={onAddChild}
+                  onDeleteChild={onDeleteChild}
+                  onDropOnNode={onDropOnNode}
+                />
+              </div>
+            ) : (
+              <div className="flex flex-row gap-16 items-start">
+                <div className="flex flex-col items-center px-8 py-7 rounded-[2.5rem] border-2 border-dashed border-emerald-500/35 bg-emerald-500/[0.02] relative min-w-[300px]">
+                  <div className="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black uppercase tracking-widest shadow-md">
+                    IF (True)
+                  </div>
+                  <NodeTree
+                    node={node.children[0]}
+                    onAddChild={onAddChild}
+                    onDeleteChild={onDeleteChild}
+                    onDropOnNode={onDropOnNode}
+                  />
+                </div>
+
+                <div className="flex flex-col items-center px-8 py-7 rounded-[2.5rem] border-2 border-dashed border-rose-500/35 bg-rose-500/[0.02] relative min-w-[300px]">
+                  <div className="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black uppercase tracking-widest shadow-md">
+                    ELSE (False)
+                  </div>
+                  <NodeTree
+                    node={node.children[1]}
+                    onAddChild={onAddChild}
+                    onDeleteChild={onDeleteChild}
+                    onDropOnNode={onDropOnNode}
+                  />
+                </div>
+              </div>
+            )
+          ) : isMultiChild ? (
             <div className="flex flex-col items-center w-full">
               <div className="relative flex items-start justify-center w-full">
-                {/* Horizontal bridge */}
                 <div
                   className="absolute top-0 h-[2px] bg-gradient-to-r from-violet-500/80 to-indigo-500/80 shadow-[0_0_6px_rgba(139,92,246,0.2)]"
                   style={{
@@ -125,7 +178,16 @@ export const NodeTree = ({
                 <div className="flex flex-row gap-20 items-start">
                   {node.children.map((child: WorkflowStep) => (
                     <div key={child.id} className="flex flex-col items-center">
-                      <div className="w-[2px] h-8 bg-gradient-to-b from-violet-500/80 to-indigo-500/80" />
+                      <div className="w-[2px] h-8 bg-gradient-to-b from-violet-500/80 to-indigo-500/80 relative">
+                        {isExecuting && (
+                          <motion.div
+                            className="absolute left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_10px_#38bdf8] z-20"
+                            initial={{ y: 0, opacity: 0 }}
+                            animate={{ y: 28, opacity: [0, 1, 1, 0] }}
+                            transition={{ duration: 1.0, repeat: Infinity, ease: 'linear' }}
+                          />
+                        )}
+                      </div>
                       <NodeTree
                         node={child}
                         onAddChild={onAddChild}
@@ -147,16 +209,36 @@ export const NodeTree = ({
           )}
         </div>
       ) : (
-        !isEnd && <DashedTail />
+        !isEnd && <DashedTail isExecuting={isExecuting} />
       )}
     </div>
   );
 };
 
-const ConnectionLine = () => (
-  <div className="w-0.5 h-14 bg-gradient-to-b from-violet-500/80 to-indigo-500/80 shadow-[0_0_8px_rgba(139,92,246,0.3)]" />
+const ConnectionLine = ({ isExecuting }: { isExecuting?: boolean }) => (
+  <div className="relative w-full flex justify-center items-center h-14">
+    <div className="w-0.5 h-14 bg-gradient-to-b from-violet-500/80 to-indigo-500/80 shadow-[0_0_8px_rgba(139,92,246,0.3)]" />
+    {isExecuting && (
+      <motion.div
+        className="absolute w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_12px_#38bdf8] z-20 border border-white"
+        initial={{ y: -24, opacity: 0 }}
+        animate={{ y: 24, opacity: [0, 1, 1, 0] }}
+        transition={{ duration: 1.1, repeat: Infinity, ease: 'linear' }}
+      />
+    )}
+  </div>
 );
 
-const DashedTail = () => (
-  <div className="w-0.5 h-12 border-l-2 border-dashed border-violet-400/40" />
+const DashedTail = ({ isExecuting }: { isExecuting?: boolean }) => (
+  <div className="relative w-full flex justify-center items-center h-12">
+    <div className="w-0.5 h-12 border-l-2 border-dashed border-violet-400/40" />
+    {isExecuting && (
+      <motion.div
+        className="absolute w-2 h-2 rounded-full bg-indigo-400 shadow-[0_0_10px_#6366f1] z-20"
+        initial={{ y: -20, opacity: 0 }}
+        animate={{ y: 20, opacity: [0, 1, 1, 0] }}
+        transition={{ duration: 1.3, repeat: Infinity, ease: 'linear' }}
+      />
+    )}
+  </div>
 );

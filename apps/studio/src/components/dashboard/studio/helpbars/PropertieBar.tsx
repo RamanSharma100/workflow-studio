@@ -9,6 +9,7 @@ import {
   FaTrash,
   FaCopy,
   FaInfoCircle,
+  FaPlus,
 } from 'react-icons/fa';
 import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 import { v4 as uuidv4 } from 'uuid';
@@ -17,6 +18,7 @@ import { WorkflowConfigs } from '@/models/workflow/config';
 import WebDomainProperties from './properties/WebProperties';
 import OSDomainProperties from './properties/OSProperties';
 import UtilityDomainProperties from './properties/UtilityProperties';
+import LogicDomainProperties from './properties/LogicProperties';
 import clsx from 'clsx';
 import PropertyItem from './properties/PropertyItem';
 import useAPI from '@/hooks/useAPI';
@@ -51,7 +53,7 @@ const PropertySection = ({
         className={clsx(
           'transition-all duration-200 ease-in-out px-4',
           isOpen
-            ? 'max-h-250 pb-4 opacity-100'
+            ? 'max-h-[1000px] pb-4 opacity-100'
             : 'max-h-0 opacity-0 overflow-hidden',
         )}>
         <div className="space-y-3">{children}</div>
@@ -76,6 +78,44 @@ const PropertiesBar = () => {
       return Array.isArray(result) ? result : (result?.data ?? []);
     },
   });
+
+  const allAvailableVariables = useMemo(() => {
+    const vars = new Set<string>();
+
+    if (workflow?.variables) {
+      Object.keys(workflow.variables).forEach((v) => vars.add(v));
+    }
+
+    const collectFromSteps = (steps: WorkflowStep[]) => {
+      if (!Array.isArray(steps)) return;
+      for (const step of steps) {
+        if (step?.config) {
+          const c = step.config as any;
+          if (c.saveAs && typeof c.saveAs === 'string' && c.saveAs.trim() !== '' && c.saveAs !== 'custom') {
+            vars.add(c.saveAs.trim());
+          }
+          if (c.save_as && typeof c.save_as === 'string' && c.save_as.trim() !== '' && c.save_as !== 'custom') {
+            vars.add(c.save_as.trim());
+          }
+          if (c.variableName && typeof c.variableName === 'string' && c.variableName.trim() !== '') {
+            vars.add(c.variableName.trim());
+          }
+          if (step.domain === 'utility' && step.action === 'setVar' && c.name && typeof c.name === 'string' && c.name !== 'custom') {
+            vars.add(c.name.trim());
+          }
+        }
+        if (step?.children && Array.isArray(step.children)) {
+          collectFromSteps(step.children);
+        }
+      }
+    };
+
+    if (workflow?.steps) {
+      collectFromSteps(workflow.steps);
+    }
+
+    return Array.from(vars);
+  }, [workflow]);
 
   const selectedNode = useMemo(
     () =>
@@ -239,16 +279,149 @@ const PropertiesBar = () => {
       </div>
 
       {!selectedNode ? (
-        <div className="w-full flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-14 h-14 bg-surface rounded-full flex items-center justify-center mb-4 border border-border">
-            <FaInfoCircle className="w-6 h-6 text-text-muted" />
-          </div>
-          <h3 className="text-xs font-bold text-text-muted uppercase tracking-widest">
-            No Selection
-          </h3>
-          <p className="text-xs text-text-subtle mt-2 max-w-45 leading-relaxed">
-            Select a node to edit its properties and configuration.
-          </p>
+        <div className="flex-1 flex flex-col overflow-y-auto">
+          {/* Workflow General Details */}
+          <PropertySection title="Workflow Settings" defaultOpen={true}>
+            <div className="space-y-4 pt-2">
+              <Input
+                label="Workflow Name"
+                value={workflow.name || ''}
+                onChange={(e) =>
+                  dispatch({
+                    type: 'UPDATE_WORKFLOW',
+                    payload: { name: e.target.value },
+                  })
+                }
+                placeholder="Workflow Name"
+              />
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+                  Description
+                </label>
+                <textarea
+                  value={workflow.description || ''}
+                  onChange={(e) =>
+                    dispatch({
+                      type: 'UPDATE_WORKFLOW',
+                      payload: { description: e.target.value },
+                    })
+                  }
+                  placeholder="Describe what this workflow does..."
+                  className="w-full min-h-20 px-3 py-2 rounded-lg text-sm bg-surface border border-border text-text focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 outline-none transition-all resize-y"
+                />
+              </div>
+            </div>
+          </PropertySection>
+
+          {/* Variables Manager */}
+          <PropertySection title="Variables Manager" defaultOpen={true}>
+            <div className="space-y-4 pt-2">
+              {/* Existing Variables List */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block">
+                  Defined Variables ({Object.keys(workflow.variables || {}).length})
+                </label>
+                {Object.keys(workflow.variables || {}).length === 0 ? (
+                  <p className="text-xs text-text-subtle italic bg-surface p-3 rounded-xl border border-dashed border-border">
+                    No variables defined. Add one below to use in loops, scrapers, or conditionals.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {Object.entries(workflow.variables || {}).map(([key, val]) => (
+                      <div
+                        key={key}
+                        className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface shadow-inner group">
+                        <div className="flex-1 min-w-0">
+                          <div className="font-mono text-xs font-bold text-violet-600 dark:text-violet-400 truncate">
+                            {key}
+                          </div>
+                          <input
+                            type="text"
+                            value={val === null || val === undefined ? '' : String(val)}
+                            onChange={(e) => {
+                              const updatedVars = {
+                                ...workflow.variables,
+                                [key]: e.target.value,
+                              };
+                              dispatch({
+                                type: 'UPDATE_WORKFLOW',
+                                payload: { variables: updatedVars },
+                              });
+                            }}
+                            placeholder="Default value"
+                            className="w-full mt-1 px-2 py-1 rounded bg-bg text-xs border border-border outline-none focus:border-violet-400"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updatedVars = { ...workflow.variables };
+                            delete updatedVars[key];
+                            dispatch({
+                              type: 'UPDATE_WORKFLOW',
+                              payload: { variables: updatedVars },
+                            });
+                          }}
+                          className="p-1.5 rounded-lg text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                          title="Delete Variable">
+                          <FaTrash className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Add New Variable Form */}
+              <div className="p-3.5 rounded-2xl border border-border bg-surface space-y-3">
+                <h4 className="text-xs font-bold text-text uppercase tracking-wider">
+                  Add New Variable
+                </h4>
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    id="new-var-key"
+                    placeholder="Variable name (e.g. counter)"
+                    className="w-full px-3 py-1.5 rounded-lg text-xs bg-bg border border-border text-text placeholder-text-subtle focus:ring-1 focus:ring-violet-500/20 focus:border-violet-400 outline-none"
+                  />
+                  <input
+                    type="text"
+                    id="new-var-val"
+                    placeholder="Initial value (e.g. 0)"
+                    className="w-full px-3 py-1.5 rounded-lg text-xs bg-bg border border-border text-text placeholder-text-subtle focus:ring-1 focus:ring-violet-500/20 focus:border-violet-400 outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const keyInput = document.getElementById('new-var-key') as HTMLInputElement;
+                    const valInput = document.getElementById('new-var-val') as HTMLInputElement;
+                    if (!keyInput || !valInput) return;
+                    const key = keyInput.value.trim();
+                    const val = valInput.value.trim();
+                    if (!key) return;
+                    
+                    // Add variable
+                    const updatedVars = {
+                      ...(workflow.variables || {}),
+                      [key]: val,
+                    };
+                    dispatch({
+                      type: 'UPDATE_WORKFLOW',
+                      payload: { variables: updatedVars },
+                    });
+
+                    // Clear inputs
+                    keyInput.value = '';
+                    valInput.value = '';
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white shadow-sm active:scale-95 transition-all">
+                  <FaPlus className="w-2.5 h-2.5" />
+                  Add Variable
+                </button>
+              </div>
+            </div>
+          </PropertySection>
         </div>
       ) : (
         <>
@@ -372,6 +545,7 @@ const PropertiesBar = () => {
                     <WebDomainProperties
                       step={selectedNode}
                       onUpdate={updateNodeProperty}
+                      variables={allAvailableVariables}
                     />
                   </>
                 )}
@@ -387,6 +561,15 @@ const PropertiesBar = () => {
                   <UtilityDomainProperties
                     step={selectedNode}
                     onUpdate={updateNodeProperty}
+                    variables={allAvailableVariables}
+                  />
+                )}
+
+                {selectedNode.domain === 'logic' && (
+                  <LogicDomainProperties
+                    step={selectedNode}
+                    onUpdate={updateNodeProperty}
+                    variables={allAvailableVariables}
                   />
                 )}
 

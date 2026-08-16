@@ -16,6 +16,32 @@ use crate::types::{
     WorkflowStep,
 };
 
+fn to_xpath_literal(s: &str) -> String {
+    if !s.contains('\'') {
+        return format!("'{}'", s);
+    }
+    if !s.contains('"') {
+        return format!("\"{}\"", s);
+    }
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    for c in s.chars() {
+        if c == '\'' {
+            if !current.is_empty() {
+                parts.push(format!("'{}'", current));
+                current.clear();
+            }
+            parts.push("\"'\"".to_string());
+        } else {
+            current.push(c);
+        }
+    }
+    if !current.is_empty() {
+        parts.push(format!("'{}'", current));
+    }
+    format!("concat({})", parts.join(", "))
+}
+
 pub struct WebService {
     pub session_manager: Arc<SessionManager>,
     pub provisioner: ChromiumProvisioner,
@@ -113,6 +139,37 @@ impl WebService {
             .await
     }
 
+    fn get_locator<'a>(
+        &self,
+        selector: &'a str,
+        selector_type: Option<&'a str>,
+        storage: &'a mut String,
+    ) -> By {
+        match selector_type.unwrap_or("css") {
+            "xpath" => By::XPath(selector),
+            "id" => By::Id(selector),
+            "name" => By::Name(selector),
+            "linkText" | "link_text" => By::LinkText(selector),
+            "tagName" | "tag_name" => By::Tag(selector),
+            "className" | "class_name" => By::ClassName(selector),
+            "text" | "containsText" | "contains_text" | "custom" | "customText" => {
+                if selector.starts_with('/') || selector.starts_with('(') || selector.starts_with("./") {
+                    By::XPath(selector)
+                } else {
+                    let literal_orig = to_xpath_literal(selector);
+                    let lower_selector = selector.to_lowercase();
+                    let literal_lower = to_xpath_literal(&lower_selector);
+                    *storage = format!(
+                        "//*[contains(text(), {0}) or contains(translate(text(), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), {1}) or contains(normalize-space(.), {0}) or contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), {1}) or contains(@value, {0}) or contains(translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), {1})]",
+                        literal_orig, literal_lower
+                    );
+                    By::XPath(storage.as_str())
+                }
+            }
+            _ => By::Css(selector),
+        }
+    }
+
     async fn navigate(
         &self,
         session_id: &str,
@@ -139,12 +196,14 @@ impl WebService {
         &self,
         session_id: &str,
         selector: &str,
+        selector_type: Option<&str>,
     ) -> Result<Value, OrchestratorError> {
         let driver =
             self.get_driver(session_id).await?;
 
+        let mut buf = String::new();
         let element = driver
-            .query(By::Css(selector))
+            .query(self.get_locator(selector, selector_type, &mut buf))
             .first()
             .await
             .map_err(|e| {
@@ -171,14 +230,16 @@ impl WebService {
         &self,
         session_id: &str,
         selector: &str,
+        selector_type: Option<&str>,
         text: &str,
         clear: bool,
     ) -> Result<Value, OrchestratorError> {
         let driver =
             self.get_driver(session_id).await?;
 
+        let mut buf = String::new();
         let element = driver
-            .query(By::Css(selector))
+            .query(self.get_locator(selector, selector_type, &mut buf))
             .first()
             .await
             .map_err(|e| {
@@ -209,14 +270,31 @@ impl WebService {
                 )
             })?;
 
+        let (typed_text, should_submit) = if text.ends_with('\n') {
+            (&text[..text.len() - 1], true)
+        } else {
+            (text, false)
+        };
+
         element
-            .send_keys(text)
+            .send_keys(typed_text)
             .await
             .map_err(|e| {
                 OrchestratorError::Action(
                     e.to_string(),
                 )
             })?;
+
+        if should_submit {
+            driver
+                .execute("arguments[0].form.submit();", vec![json!(element)])
+                .await
+                .map_err(|e| {
+                    OrchestratorError::Action(
+                        e.to_string(),
+                    )
+                })?;
+        }
 
         Ok(json!({
             "ok": true
@@ -249,12 +327,14 @@ impl WebService {
         &self,
         session_id: &str,
         selector: &str,
+        selector_type: Option<&str>,
     ) -> Result<Value, OrchestratorError> {
         let driver =
             self.get_driver(session_id).await?;
 
+        let mut buf = String::new();
         driver
-            .query(By::Css(selector))
+            .query(self.get_locator(selector, selector_type, &mut buf))
             .first()
             .await
             .map_err(|e| {
@@ -278,6 +358,51 @@ impl WebService {
 
         Ok(json!({
             "ok": true
+        }))
+    }
+
+    async fn scrape(
+        &self,
+        session_id: &str,
+        selector: &str,
+        selector_type: Option<&str>,
+        property: &str,
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+        let mut buf = String::new();
+        let element = match driver
+            .query(self.get_locator(selector, selector_type, &mut buf))
+            .first()
+            .await {
+                Ok(el) => el,
+                Err(e) => {
+                    return Ok(json!({
+                        "ok": false,
+                        "value": Value::Null,
+                        "error": e.to_string()
+                    }));
+                }
+            };
+
+        let script = r#"
+            const el = arguments[0];
+            const prop = arguments[1];
+            if (prop === 'text') return el.innerText || el.textContent;
+            if (prop === 'html') return el.innerHTML;
+            if (prop === 'xhtml' || prop === 'outerHTML') return el.outerHTML;
+            return el.getAttribute(prop) || el[prop] || null;
+        "#;
+        let res = driver
+            .execute(script, vec![json!(element), json!(property)])
+            .await
+            .map_err(|e| {
+                OrchestratorError::Action(
+                    e.to_string(),
+                )
+            })?;
+        Ok(json!({
+            "ok": true,
+            "value": res.json().clone()
         }))
     }
 
@@ -359,9 +484,16 @@ impl WebService {
                         ),
                     )?;
 
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+
                 self.click(
                     session_id.as_ref().unwrap(),
                     selector,
+                    selector_type,
                 )
                 .await
             }
@@ -378,6 +510,12 @@ impl WebService {
                         ),
                     )?;
 
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+
                 let text = step
                     .config
                     .get("text")
@@ -393,6 +531,7 @@ impl WebService {
                 self.type_text(
                     session_id.as_ref().unwrap(),
                     selector,
+                    selector_type,
                     text,
                     clear,
                 )
@@ -411,9 +550,16 @@ impl WebService {
                         ),
                     )?;
 
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+
                 self.wait_for_selector(
                     session_id.as_ref().unwrap(),
                     selector,
+                    selector_type,
                 )
                 .await
             }
@@ -465,6 +611,70 @@ impl WebService {
                 Ok(res.json().clone())
             }
 
+            "scrape" => {
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str())
+                    .ok_or(
+                        OrchestratorError::Action(
+                            "Missing selector".into(),
+                        ),
+                    )?;
+
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+
+                let property = step
+                    .config
+                    .get("property")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("text");
+
+                self.scrape(
+                    session_id.as_ref().unwrap(),
+                    selector,
+                    selector_type,
+                    property,
+                )
+                .await
+            }
+
+            "keyPress" | "key_press" => {
+                let keys = step
+                    .config
+                    .get("keys")
+                    .and_then(|v| v.as_array())
+                    .ok_or(
+                        OrchestratorError::Action(
+                            "Missing keys array"
+                                .into(),
+                        ),
+                    )?;
+
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str());
+
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+
+                self.web_key_press(
+                    session_id.as_ref().unwrap(),
+                    selector,
+                    selector_type,
+                    keys,
+                )
+                .await
+            }
+
             _ => Err(
                 OrchestratorError::Action(
                     format!(
@@ -474,5 +684,124 @@ impl WebService {
                 ),
             ),
         }
+    }
+
+    pub async fn web_key_press(
+        &self,
+        session_id: &str,
+        selector: Option<&str>,
+        selector_type: Option<&str>,
+        keys: &[Value],
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+
+        let element = if let Some(sel) = selector {
+            let mut buf = String::new();
+            driver
+                .query(self.get_locator(sel, selector_type, &mut buf))
+                .first()
+                .await
+                .map_err(|e| {
+                    OrchestratorError::Action(
+                        e.to_string(),
+                    )
+                })?
+        } else {
+            driver.active_element().await.map_err(|e| {
+                OrchestratorError::Action(
+                    e.to_string(),
+                )
+            })?
+        };
+
+        let is_single_enter = keys.len() == 1 && keys[0].as_str().map(|s| {
+            let s_low = s.to_lowercase();
+            s_low == "enter" || s_low == "return"
+        }).unwrap_or(false);
+
+        if is_single_enter {
+            let _ = element.send_keys("\u{E007}").await;
+            let js_enter = r#"
+                const el = arguments[0] || document.activeElement;
+                if (el) {
+                    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                    el.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                    el.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                    const form = el.form || el.closest('form');
+                    if (form) {
+                        try { form.submit(); } catch(e){}
+                    } else {
+                        const btn = document.querySelector('input[type="submit"], button[type="submit"], input[name="btnK"]');
+                        if (btn) btn.click();
+                    }
+                }
+            "#;
+            driver.execute(js_enter, vec![json!(element)]).await.ok();
+            return Ok(json!({ "ok": true }));
+        }
+
+        if selector.is_some() {
+            element.click().await.ok();
+        }
+
+        let mut key_chars = vec![];
+        for key_val in keys {
+            let key_str = key_val.as_str().ok_or_else(|| {
+                OrchestratorError::InvalidConfig("Key must be string".into())
+            })?;
+            if let Some(c) = map_webdriver_key(key_str) {
+                key_chars.push(c);
+            } else {
+                return Err(OrchestratorError::InvalidConfig(format!(
+                    "Unsupported webdriver key: {}",
+                    key_str
+                )));
+            }
+        }
+
+        let mut chain = driver.action_chain();
+        let mut pressed_modifiers = vec![];
+
+        for &c in &key_chars {
+            let is_modifier = c == '\u{E009}' || c == '\u{E008}' || c == '\u{E00A}' || c == '\u{E03D}';
+            if is_modifier {
+                chain = chain.key_down(c);
+                pressed_modifiers.push(c);
+            } else {
+                chain = chain.key_down(c).key_up(c);
+            }
+        }
+
+        for &c in pressed_modifiers.iter().rev() {
+            chain = chain.key_up(c);
+        }
+
+        chain.perform().await.map_err(|e| {
+            OrchestratorError::Action(e.to_string())
+        })?;
+
+        Ok(json!({
+            "ok": true
+        }))
+    }
+}
+
+fn map_webdriver_key(key_str: &str) -> Option<char> {
+    match key_str.to_lowercase().as_str() {
+        "control" | "ctrl" => Some('\u{E009}'),
+        "shift" => Some('\u{E008}'),
+        "alt" => Some('\u{E00A}'),
+        "meta" | "win" | "command" | "cmd" => Some('\u{E03D}'),
+        "enter" | "return" => Some('\u{E007}'),
+        "escape" | "esc" => Some('\u{E00C}'),
+        "tab" => Some('\u{E004}'),
+        "backspace" => Some('\u{E003}'),
+        "space" => Some('\u{E00D}'),
+        "up" => Some('\u{E013}'),
+        "down" => Some('\u{E015}'),
+        "left" => Some('\u{E012}'),
+        "right" => Some('\u{E014}'),
+        s if s.len() == 1 => Some(s.chars().next().unwrap()),
+        _ => None,
     }
 }

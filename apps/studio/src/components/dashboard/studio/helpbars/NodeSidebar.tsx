@@ -7,6 +7,8 @@ import {
   FaCamera,
   FaClock,
   FaCodeBranch,
+  FaDownload,
+  FaSync,
 } from 'react-icons/fa';
 import clsx from 'clsx';
 
@@ -98,9 +100,21 @@ const NodeSidebar = () => {
             category="web"
           />
           <NodeItem
+            type="keyPress"
+            label="Key Press"
+            icon={<FaKeyboard className="text-yellow-500 w-4 h-4" />}
+            category="web"
+          />
+          <NodeItem
             type="screenshot"
             label="Screenshot"
             icon={<FaCamera className="text-pink-500 w-4 h-4" />}
+            category="web"
+          />
+          <NodeItem
+            type="scrape"
+            label="Extract Text"
+            icon={<FaDownload className="text-orange-500 w-4 h-4" />}
             category="web"
           />
         </Section>
@@ -116,6 +130,18 @@ const NodeSidebar = () => {
             type="open"
             label="Open App"
             icon={<FaCogs className="text-text-muted w-4 h-4" />}
+            category="os"
+          />
+          <NodeItem
+            type="keyPress"
+            label="Key Press"
+            icon={<FaKeyboard className="text-pink-500 w-4 h-4" />}
+            category="os"
+          />
+          <NodeItem
+            type="focus"
+            label="Focus Window"
+            icon={<FaMousePointer className="text-blue-500 w-4 h-4" />}
             category="os"
           />
         </Section>
@@ -134,6 +160,12 @@ const NodeSidebar = () => {
             type="if"
             label="Condition"
             icon={<FaCodeBranch className="text-cyan-500 w-4 h-4" />}
+            category="logic"
+          />
+          <NodeItem
+            type="loop"
+            label="Loop"
+            icon={<FaSync className="text-indigo-500 w-4 h-4" />}
             category="logic"
           />
         </Section>

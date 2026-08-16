@@ -7,9 +7,10 @@ const WorkflowWebAction = z.enum([
   'click',
   'type',
   'evaluate',
-  'click',
   'screenshot',
   'close',
+  'scrape',
+  'keyPress',
 ]);
 const WorkflowOsAction = z.enum([
   'open',
@@ -22,15 +23,18 @@ const WorkflowOsAction = z.enum([
   'wait',
 ]);
 const WorkflowUtilityAction = z.enum(['delay', 'setVar', 'assert']);
+const WorkflowLogicAction = z.enum(['if', 'loop']);
 
 export const WorkflowActions = {
   web: WorkflowWebAction,
   os: WorkflowOsAction,
   utility: WorkflowUtilityAction,
+  logic: WorkflowLogicAction,
 };
 
 export const WorkflowActionsEnumValues = {
   web: WorkflowWebAction.options,
   os: WorkflowOsAction.options,
   utility: WorkflowUtilityAction.options,
+  logic: WorkflowLogicAction.options,
 };

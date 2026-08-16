@@ -34,6 +34,29 @@ impl<E: CommandExecutor> OSService<E> {
             "open" | "open_app" => {
                 self.open(step).await
             },
+            "focus" | "focus_window" => {
+                let title = step.config.get("title")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| OrchestratorError::InvalidConfig("Missing title field".into()))?;
+
+                let safe_title = title.replace('\'', "");
+
+                if cfg!(target_os = "windows") {
+                    let mut cmd = std::process::Command::new("powershell");
+                    cmd.arg("-Command")
+                       .arg(format!("(New-Object -ComObject WScript.Shell).AppActivate('{}')", safe_title));
+
+                    let output = cmd.output().map_err(|e| OrchestratorError::Service(e.to_string()))?;
+                    if output.status.success() {
+                        Ok(json!({ "ok": true }))
+                    } else {
+                        let err_msg = String::from_utf8_lossy(&output.stderr).to_string();
+                        Err(OrchestratorError::Service(format!("Focus command failed: {}", err_msg)))
+                    }
+                } else {
+                    Ok(json!({ "ok": true, "message": "focus is only implemented on Windows" }))
+                }
+            },
             "runCommand" | "run_command" => {
                 let command = step.config.get("command")
                     .and_then(|v| v.as_str())
@@ -111,6 +134,7 @@ impl<E: CommandExecutor> OSService<E> {
                 for key in &enigo_keys {
                     let _ = self.enigo.key(*key, Direction::Press);
                 }
+                sleep(Duration::from_millis(50)).await;
                 for key in enigo_keys.iter().rev() {
                     let _ = self.enigo.key(*key, Direction::Release);
                 }

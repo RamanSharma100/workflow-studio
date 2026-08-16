@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import clsx from 'clsx';
-import { FaGlobe, FaTerminal, FaClock, FaCodeBranch, FaTimes } from 'react-icons/fa';
+import { FaGlobe, FaTerminal, FaClock, FaCodeBranch, FaTimes, FaDownload, FaSync } from 'react-icons/fa';
 
 import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 
@@ -60,6 +60,23 @@ const WorkflowStudio = () => {
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [activeAddParentId, setActiveAddParentId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1.0);
+
+  useEffect(() => {
+    const onZoomIn = () => setZoom((z) => Math.min(Number((z + 0.15).toFixed(2)), 2.0));
+    const onZoomOut = () => setZoom((z) => Math.max(Number((z - 0.15).toFixed(2)), 0.4));
+    const onZoomFit = () => setZoom(1.0);
+
+    window.addEventListener('canvas-zoom-in', onZoomIn);
+    window.addEventListener('canvas-zoom-out', onZoomOut);
+    window.addEventListener('canvas-zoom-fit', onZoomFit);
+
+    return () => {
+      window.removeEventListener('canvas-zoom-in', onZoomIn);
+      window.removeEventListener('canvas-zoom-out', onZoomOut);
+      window.removeEventListener('canvas-zoom-fit', onZoomFit);
+    };
+  }, []);
 
   const handleAddChild = async (parentId: string) => {
     setActiveAddParentId(parentId);
@@ -207,7 +224,13 @@ const WorkflowStudio = () => {
         </div>
 
         {/* NODES */}
-        <div className="relative z-10 min-h-full flex flex-col items-center py-20 px-20 gap-0">
+        <div
+          className="relative z-10 min-h-full flex flex-col items-center py-20 px-20 gap-0"
+          style={{
+            transform: `scale(${zoom})`,
+            transformOrigin: 'center top',
+            transition: 'transform 0.15s ease-out',
+          }}>
           {nodes.map((node: WorkflowStep) => (
             <NodeTree
               key={node.id}
@@ -247,11 +270,16 @@ const WorkflowStudio = () => {
                 { category: 'web', type: 'navigate', label: 'Navigate (Web)', desc: 'Go to a website URL', icon: <FaGlobe className="text-blue-500 w-3.5 h-3.5" /> },
                 { category: 'web', type: 'click', label: 'Click Element (Web)', desc: 'Click a button, link or element', icon: <FaGlobe className="text-indigo-500 w-3.5 h-3.5" /> },
                 { category: 'web', type: 'type', label: 'Type Text (Web)', desc: 'Type text into a form or element', icon: <FaGlobe className="text-emerald-500 w-3.5 h-3.5" /> },
+                { category: 'web', type: 'keyPress', label: 'Key Press (Web)', desc: 'Simulate keyboard keys on active page/element', icon: <FaGlobe className="text-yellow-500 w-3.5 h-3.5" /> },
                 { category: 'web', type: 'screenshot', label: 'Screenshot (Web)', desc: 'Capture page screenshot', icon: <FaGlobe className="text-pink-500 w-3.5 h-3.5" /> },
+                { category: 'web', type: 'scrape', label: 'Extract Text (Web)', desc: 'Extract text or attributes from element', icon: <FaDownload className="text-orange-500 w-3.5 h-3.5" /> },
                 { category: 'os', type: 'runCommand', label: 'Run Command (OS)', desc: 'Run a system terminal command', icon: <FaTerminal className="text-purple-500 w-3.5 h-3.5" /> },
                 { category: 'os', type: 'open', label: 'Open App (OS)', desc: 'Open a local app (Chrome, Firefox)', icon: <FaTerminal className="text-gray-500 w-3.5 h-3.5" /> },
+                { category: 'os', type: 'keyPress', label: 'Key Press (OS)', desc: 'Simulate system keyboard key combinations', icon: <FaTerminal className="text-pink-500 w-3.5 h-3.5" /> },
+                { category: 'os', type: 'focus', label: 'Focus Window (OS)', desc: 'Bring a specific window to the foreground and focus it', icon: <FaTerminal className="text-blue-500 w-3.5 h-3.5" /> },
                 { category: 'utility', type: 'delay', label: 'Delay (Utility)', desc: 'Pause execution for a custom duration', icon: <FaClock className="text-amber-500 w-3.5 h-3.5" /> },
                 { category: 'logic', type: 'if', label: 'Condition (Logic)', desc: 'Branch execution path based on condition', icon: <FaCodeBranch className="text-cyan-500 w-3.5 h-3.5" /> },
+                { category: 'logic', type: 'loop', label: 'Loop (Logic)', desc: 'Repeat execution for a set of actions', icon: <FaSync className="text-indigo-500 w-3.5 h-3.5" /> },
               ].map((step) => (
                 <button
                   key={`${step.category}_${step.type}`}

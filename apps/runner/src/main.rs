@@ -18,15 +18,18 @@ mod security;
 mod traits;
 mod executors;
 
-#[derive(Parser, Debug)]
-struct Args {
-    #[arg(long, default_value = "http://localhost:8080")]
-    api_url: String,
+#[derive(Parser, Debug, Clone)]
+#[command(name = "workflow-runner", about = "Workflow Studio Cross-Platform Automation Runner Agent")]
+pub struct Args {
+    #[arg(long, default_value = "http://localhost:4000")]
+    pub api_url: String,
+
+    #[arg(long)]
+    pub studio_url: Option<String>,
 
     #[arg(default_value = ".")]
-    path: String,
+    pub path: String,
 }
-
 
 #[derive(Deserialize)]
 struct Required {
@@ -42,7 +45,7 @@ struct Response {
     token: String,
 }
 
-async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&str>) -> Result<(String, String), Box<dyn std::error::Error>> {
+async fn fetch_from_api(api_url: &str, studio_url: &str, runner_id: Option<&str>, token: Option<&str>) -> Result<(String, String), Box<dyn std::error::Error>> {
     let mut stream_url = format!("{}/api/runner/init", api_url);
     if let Some(runner_id) = runner_id {
         stream_url.push_str(&format!("?runner_id={}", runner_id));
@@ -69,8 +72,7 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
                 if ev.event_type == "register_required" {
                     let reg: Required = serde_json::from_str(&ev.data)
                         .expect("Failed to parse register_required event data");
-                    let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
-                    let url = format!("{}/oauth?runner_temp_id={}", api_url, reg.runner_temp_id);
+                    let url = format!("{}/oauth?runner_temp_id={}", studio_url, reg.runner_temp_id);
                     println!("==> Please login here: {}", url);
                     let _ = open::that(&url);
                     waiting_for_auth = true;
@@ -79,8 +81,7 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
                     let reg: LoginRequired = serde_json::from_str(&ev.data)
                         .expect("Failed to parse login_required event data");
                     current_runner_id = Some(reg.runner_id.clone());
-                    let api_url = std::env::var("STUDIO_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
-                    let url = format!("{}/oauth?runner_id={}", api_url, reg.runner_id);
+                    let url = format!("{}/oauth?runner_id={}", studio_url, reg.runner_id);
                     println!("==> Please login here: {}", url);
                     if let Err(_) = open::that(&url) {
                         println!("⚠️ Could not open browser automatically. Please copy the link above manually.");
@@ -94,7 +95,9 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
                     println!("==> Registered as {}", reg.runner_id);
                     config::Config {
                         runner_id: reg.runner_id.clone(),
-                        token: reg.token.clone()
+                        token: reg.token.clone(),
+                        api_url: Some(api_url.to_string()),
+                        studio_url: Some(studio_url.to_string()),
                     }
                     .save();
                     return Ok((reg.runner_id, reg.token));
@@ -105,19 +108,19 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
                 // If we get an EOF and we were waiting for authentication, retry with the runnerid
                 if err.to_string().contains("eof") || err.to_string().contains("EOF") {
                     if waiting_for_auth && current_runner_id.is_some() {
-                        println!("🔄 Poolection closed during auth, retrying with runner_id...");
+                        println!("🔄 Connection closed during auth, retrying with runner_id...");
                         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                        return Box::pin(fetch_from_api(api_url, current_runner_id.as_deref(), token)).await;
+                        return Box::pin(fetch_from_api(api_url, studio_url, current_runner_id.as_deref(), token)).await;
                     } else {
-                        println!("🔄 Poolection closed, retrying...");
+                        println!("🔄 Connection closed, retrying...");
                         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-                        return Box::pin(fetch_from_api(api_url, runner_id, token)).await;
+                        return Box::pin(fetch_from_api(api_url, studio_url, runner_id, token)).await;
                     }
                 }
                 // For other errors, wait and retry
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                println!("🔄 ReConnecting to SSE...");
-                return Box::pin(fetch_from_api(api_url, current_runner_id.as_deref().or(runner_id), token)).await;
+                println!("🔄 Reconnecting to SSE...");
+                return Box::pin(fetch_from_api(api_url, studio_url, current_runner_id.as_deref().or(runner_id), token)).await;
             },
             _ => continue,
         }
@@ -127,12 +130,17 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
     if waiting_for_auth && current_runner_id.is_some() {
         println!("⚠️ Stream ended during auth, retrying with runner_id...");
         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-        return Box::pin(fetch_from_api(api_url, current_runner_id.as_deref(), token)).await;
+        return Box::pin(fetch_from_api(api_url, studio_url, current_runner_id.as_deref(), token)).await;
     } else {
         println!("⚠️ Stream ended unexpectedly, retrying...");
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-        return Box::pin(fetch_from_api(api_url, runner_id, token)).await;
+        return Box::pin(fetch_from_api(api_url, studio_url, runner_id, token)).await;
     }
+}
+
+async fn start_signaling_loop(api_url: String, runner_id: String) {
+    let rc_service = std::sync::Arc::new(services::RemoteControlService::new(api_url, runner_id));
+    rc_service.start();
 }
 
 async fn connect_to_sse(
@@ -141,6 +149,8 @@ async fn connect_to_sse(
     args: &Args,
 ) -> anyhow::Result<()> {
     let heartbeat_client = ReqwestClient::new();
+
+    start_signaling_loop(args.api_url.clone(), runner_id.to_string()).await;
 
     let mut missed_heartbeats = 0usize;
     let mut last_ping = std::time::Instant::now();
@@ -223,9 +233,11 @@ async fn connect_to_sse(
                     }
 
                     let data = ev.data;
+                    println!("📩 Received event '{}' (data len: {})", ev.event_type, data.len());
 
                     match serde_json::from_str::<types::RunReq>(&data) {
                         Ok(req_res) => {
+                            println!("🚀 Dispatching workflow execution (session: {:?})!", req_res.session_id);
                             agent_pool::dispatch_workflow(
                                 req_res,
                                 args.api_url.clone(),
@@ -262,8 +274,10 @@ async fn connect_to_sse(
                             "⚠️ Unauthorized, fetching new token..."
                         );
 
+                        let effective_studio_url = args.studio_url.as_deref().unwrap_or("http://localhost:5173");
                         match Box::pin(fetch_from_api(
                             &args.api_url,
+                            effective_studio_url,
                             Some(runner_id),
                             Some(token),
                         ))
@@ -342,13 +356,39 @@ async fn connect_to_sse(
 
 #[tokio::main]
 async fn main() {
-    let args = Args::parse();
+    // 1. Auto-discover and load .env files from current dir, exe dir, or config dir
+    config::Config::init_env();
+
+    let mut args = Args::parse();
+
+    // 2. Resolve environment variables if CLI flags were not explicitly overridden
+    if let Ok(env_api) = std::env::var("WORKFLOW_API_URL").or_else(|_| std::env::var("API_URL")) {
+        if !env_api.trim().is_empty() && args.api_url == "http://localhost:4000" {
+            args.api_url = env_api.trim().to_string();
+        }
+    }
+
+    if args.studio_url.is_none() {
+        if let Ok(env_studio) = std::env::var("STUDIO_URL").or_else(|_| std::env::var("WORKFLOW_STUDIO_URL")) {
+            if !env_studio.trim().is_empty() {
+                args.studio_url = Some(env_studio.trim().to_string());
+            }
+        }
+    }
+
+    let effective_studio_url = args.studio_url.clone().unwrap_or_else(|| "http://localhost:5173".to_string());
+
+    println!("==================================================");
+    println!("🚀 Workflow Runner Agent");
+    println!("📡 API Server URL:    {}", args.api_url);
+    println!("🌐 Studio Web URL:    {}", effective_studio_url);
+    println!("==================================================");
 
     let (runner_id, token) = match config::Config::load() {
         Some(cfg) => {
             if cfg.runner_id.is_empty() || cfg.token.is_empty() {
                 println!("⚠️ Config found but runner_id or token is empty, fetching from API...");
-                match Box::pin(fetch_from_api(&args.api_url, None, None)).await {
+                match Box::pin(fetch_from_api(&args.api_url, &effective_studio_url, None, None)).await {
                     Ok((id, token)) => (id, token),
                     Err(e) => {
                         eprintln!("❌ Error fetching from API: {}", e);
@@ -356,13 +396,13 @@ async fn main() {
                     }
                 }
             } else {
-                println!("🔧 Loaded config: {:?}", cfg);
+                println!("🔧 Loaded config for runner: {}", cfg.runner_id);
                 (cfg.runner_id, cfg.token)
             }
         },
         None => {
-            println!("⚠️ No config found, fetching from API...");
-            match Box::pin(fetch_from_api(&args.api_url, None, None)).await {
+            println!("⚠️ No saved config found, initializing with API server...");
+            match Box::pin(fetch_from_api(&args.api_url, &effective_studio_url, None, None)).await {
                 Ok((id, token)) => (id, token),
                 Err(e) => {
                     eprintln!("❌ Error fetching from API: {}", e);
@@ -373,5 +413,4 @@ async fn main() {
     };
 
     let _ = connect_to_sse(&runner_id, &token, &args).await;
-
 }

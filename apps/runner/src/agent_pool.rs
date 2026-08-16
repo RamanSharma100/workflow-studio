@@ -48,6 +48,7 @@ async fn get_or_create_worker(agent_id: &str) -> mpsc::Sender<AgentJob> {
 
 	tokio::spawn(async move {
 		while let Some(job) = receiver.recv().await {
+			println!("⚙️ Worker '{}' starting job (workflow ID: {:?})...", worker_id, job.req.workflow.id);
 			let _ = agent::execute_workflow(
 				axum::Json(job.req),
 				&job.api_url,
@@ -57,6 +58,7 @@ async fn get_or_create_worker(agent_id: &str) -> mpsc::Sender<AgentJob> {
 			)
 			.await;
 
+			println!("✅ Worker '{}' finished job execution.", worker_id);
 			let _ = job.done.send(());
 		}
 	});

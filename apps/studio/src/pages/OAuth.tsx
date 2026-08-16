@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { useEffect } from 'react';
 import {
   FaSpinner,
-  FaCircleCheck,
+  FaCheckCircle as FaCircleCheck,
   FaUserShield,
   FaArrowRight,
-} from 'react-icons/fa6';
+} from 'react-icons/fa';
 import {
   Link,
   useLocation,
@@ -17,6 +17,7 @@ import {
 
 import useAuth from '../hooks/useAuth';
 import useToast from '../hooks/useToast';
+import useDocumentTitle from '../hooks/useDocumentTitle';
 
 interface RunnerConfirmResponse {
   message: string;
@@ -24,6 +25,7 @@ interface RunnerConfirmResponse {
 }
 
 const OAuthPage = () => {
+  useDocumentTitle('Agent OAuth Authorization', 'Authorize and register local runner execution agents.');
   const { isAuthenticated, isLoading, session } = useAuth();
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
@@ -56,7 +58,7 @@ const OAuthPage = () => {
 
       if (response.status === 200) {
         setSuccess(response.data);
-        successMessage(response.data.message);
+        successMessage("Runner authorized successfully!");
       }
     } catch (err) {
       const message =

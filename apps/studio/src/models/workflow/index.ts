@@ -42,6 +42,8 @@ export const WorkflowWebDomainSchema = WorkflowBaseStepSchema.extend({
       WorkflowConfigs.WebScreenshot,
       WorkflowConfigs.WebWaitForSelector,
       WorkflowConfigs.WebClose,
+      WorkflowConfigs.WebScrape,
+      WorkflowConfigs.WebKeyPress,
     ])
     .default({} as any),
 }).strict();
@@ -81,6 +83,27 @@ export const WorkflowUtilityDomainSchema = WorkflowBaseStepSchema.extend({
 
 export type WorkflowUtilityDomain = z.infer<typeof WorkflowUtilityDomainSchema>;
 
+export const WorkflowLogicDomainSchema = WorkflowBaseStepSchema.extend({
+  domain: z.literal('logic'),
+  action: WorkflowActions.logic,
+  config: z
+    .union([
+      z.object({
+        expression: z.string().min(1).describe('Boolean assertion expression'),
+      }).strict(),
+      z.object({
+        loopType: z.enum(['times', 'while', 'forEach']).default('times'),
+        times: z.number().int().nonnegative().default(3).optional(),
+        expression: z.string().optional(),
+        iterator: z.string().optional(),
+        itemVar: z.string().default('item').optional(),
+      }).strict(),
+    ])
+    .default({} as any),
+}).strict();
+
+export type WorkflowLogicDomain = z.infer<typeof WorkflowLogicDomainSchema>;
+
 export const WorkflowTerminalDomainSchema = WorkflowBaseStepSchema.extend({
   domain: z.literal('terminal'),
   title: z.enum(['Start', 'End']).default('Start'),
@@ -106,6 +129,9 @@ export const WorkflowStepSchema: z.ZodType<any> = z.lazy(() =>
       children: z.array(WorkflowStepSchema).default([]),
     }),
     WorkflowTerminalDomainSchema.extend({
+      children: z.array(WorkflowStepSchema).default([]),
+    }),
+    WorkflowLogicDomainSchema.extend({
       children: z.array(WorkflowStepSchema).default([]),
     }),
   ]),

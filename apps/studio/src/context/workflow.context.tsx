@@ -5,8 +5,6 @@ import { WorkflowContext } from './contexts';
 import { type Workflow, type WorkflowStep } from '@/models/workflow';
 import { type WorkflowData } from '@/services/workflow.service';
 
-const STORAGE_PREFIX = 'workflow-studio:workflow';
-
 const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
   if (data && data.length > 0) {
     return data;
@@ -38,22 +36,31 @@ const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
 };
 
 const getInitialState = (workflowData?: WorkflowData): FlowState => {
+  const dataObj = Array.isArray(workflowData?.data)
+    ? workflowData.data[0]
+    : workflowData?.data;
+
+  const initialSteps = getInitialSteps(dataObj?.steps);
+
   return {
     workflow: {
       id: workflowData?.id || uuidv4(),
       name: workflowData?.name || 'Untitled Workflow',
       description: workflowData?.description || '',
-      variables: {},
-      steps: getInitialSteps(workflowData?.data?.steps),
+      variables: dataObj?.variables || {},
+      steps: initialSteps,
       settings: {
-        execution: 'sequential',
-        os: 'linux',
-        agentIds: workflowData?.data?.settings?.agentIds || [],
-        retry: { count: 0, delayMs: 0 },
+        execution: dataObj?.settings?.execution || 'sequential',
+        os: dataObj?.settings?.os || 'linux',
+        agentIds: dataObj?.settings?.agentIds || [],
+        retry: dataObj?.settings?.retry || { count: 0, delayMs: 0 },
       },
-    } as unknown as Workflow, // Keep as Workflow for components expecting it
+    } as unknown as Workflow,
     selectedStepId: null,
     screenshot: null,
+    history: [initialSteps],
+    historyIndex: 0,
+    executionLogs: [],
   };
 };
 
@@ -61,11 +68,38 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
   switch (action.type) {
     case 'ADD_STEP':
     case 'UPDATE_STEP':
-    case 'REMOVE_STEP':
+    case 'REMOVE_STEP': {
+      const newHistory = state.history.slice(0, state.historyIndex + 1);
+      newHistory.push(action.payload);
       return {
         ...state,
         workflow: { ...state.workflow, steps: action.payload },
+        history: newHistory,
+        historyIndex: newHistory.length - 1,
       };
+    }
+
+    case 'UNDO': {
+      if (state.historyIndex <= 0) return state;
+      const prevIndex = state.historyIndex - 1;
+      const prevSteps = state.history[prevIndex];
+      return {
+        ...state,
+        workflow: { ...state.workflow, steps: prevSteps },
+        historyIndex: prevIndex,
+      };
+    }
+
+    case 'REDO': {
+      if (state.historyIndex >= state.history.length - 1) return state;
+      const nextIndex = state.historyIndex + 1;
+      const nextSteps = state.history[nextIndex];
+      return {
+        ...state,
+        workflow: { ...state.workflow, steps: nextSteps },
+        historyIndex: nextIndex,
+      };
+    }
 
     case 'UPDATE_WORKFLOW':
       return {
@@ -86,6 +120,15 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
     case 'SET_SCREENSHOT':
       return { ...state, screenshot: action.payload };
 
+    case 'ADD_EXECUTION_LOG':
+      return {
+        ...state,
+        executionLogs: [...state.executionLogs, action.payload],
+      };
+
+    case 'CLEAR_EXECUTION_LOGS':
+      return { ...state, executionLogs: [] };
+
     default:
       return state;
   }
@@ -100,15 +143,11 @@ const WorkflowProvider = ({
   children,
   initialWorkflow,
 }: WorkflowProviderProps) => {
-  // Use getInitialState directly instead of passing initialWorkflow so TS allows it and it creates fresh state
   const [state, dispatch] = useReducer(
     reducer,
     getInitialState(initialWorkflow),
   );
 
-
-
-  // Update state if initialWorkflow changes on the fly
   useEffect(() => {
     if (
       initialWorkflow &&
@@ -120,7 +159,6 @@ const WorkflowProvider = ({
         dispatch({ type: 'UPDATE_STEP', payload: initialWorkflow.data.steps });
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialWorkflow]);
 
   return (

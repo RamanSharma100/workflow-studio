@@ -5,6 +5,7 @@ import {
   FiCpu,
   FiHome,
   FiMenu,
+  FiMonitor,
   FiSearch,
   FiSettings,
   FiUser,
@@ -31,7 +32,7 @@ const topbarActions: TopbarAction[] = [
     isDropdown: true,
     children: [
       {
-        label: 'New Notification',
+        label: 'No Notification',
         onClick: () => undefined,
       },
     ],
@@ -67,6 +68,14 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
         icon: FiCpu,
         href: '/dashboard/studio',
         active: pathname.startsWith('/dashboard/studio'),
+        onClick: () =>
+          isMobile || isTablet ? setSidebarOpen(false) : undefined,
+      },
+      {
+        label: 'Remote Control',
+        icon: FiMonitor,
+        href: '/dashboard/remote-control',
+        active: pathname.startsWith('/dashboard/remote-control'),
         onClick: () =>
           isMobile || isTablet ? setSidebarOpen(false) : undefined,
       },

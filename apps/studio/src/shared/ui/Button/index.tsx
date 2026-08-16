@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { FaSpinner } from 'react-icons/fa6';
+import { FaSpinner } from 'react-icons/fa';
 import type { ButtonHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 
