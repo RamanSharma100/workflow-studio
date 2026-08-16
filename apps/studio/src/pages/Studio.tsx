@@ -5,6 +5,7 @@ import { StudioLayout } from '../components';
 import WorkflowStudio from '../components/dashboard/studio/WorkflowStudio';
 import WorkflowProvider from '../context/workflow.context';
 import { WorkflowService } from '@/services/workflow.service';
+import useDocumentTitle from '@/hooks/useDocumentTitle';
 import { FaSync } from 'react-icons/fa';
 
 const StudioPage = () => {
@@ -20,6 +21,11 @@ const StudioPage = () => {
     queryFn: async () => await WorkflowService.getById(api, workflowId!),
     enabled: !!workflowId,
   });
+
+  useDocumentTitle(
+    workflow?.name ? `${workflow.name} - Studio` : 'Workflow Editor',
+    workflow?.description || 'Build and execute multi-step web and OS automation graphs.',
+  );
 
   if (isLoading) {
     return (

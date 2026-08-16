@@ -5,21 +5,32 @@ use thiserror::Error;
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkflowStep {
+    #[serde(default)]
     pub id: String,
+    #[serde(default)]
     pub domain: String,
+    #[serde(default)]
     pub action: String,
     #[serde(default)]
     pub app: Option<String>,
+    #[serde(default)]
     pub config: Value,
     #[serde(default)]
     pub children: Option<Vec<WorkflowStep>>,
+    #[serde(default)]
+    pub on_fail: Option<String>,
 }
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Workflow {
-    pub id: String,
-    pub name: String,
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
     pub steps: Vec<WorkflowStep>,
+    #[serde(default)]
+    pub variables: Option<Value>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]

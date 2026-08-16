@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useRef } from 'react';
 import { v4 as _uidv4 } from 'uuid';
+import { motion } from 'framer-motion';
 import {
   FaGlobe,
   FaTerminal,
@@ -19,7 +20,7 @@ import useWorkflow from '@/hooks/useWorkflow';
 import { DragandDropService } from '@/services/dnd.service';
 import { WorkflowService } from '@/services/workflow.service';
 
-type NodeProps = WorkflowStep;
+type NodeProps = WorkflowStep & { isRunning?: boolean };
 
 const getDomainIcon = (domain: string, title?: string, status?: string) => {
   if (status === 'running')
@@ -44,7 +45,7 @@ const getDomainIcon = (domain: string, title?: string, status?: string) => {
   }
 };
 
-const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
+const Node = ({ title, domain, id, action, status = 'idle', isRunning }: NodeProps) => {
   const nodeRef = useRef<HTMLDivElement>(null);
   const nodeDndService = new DragandDropService(nodeRef);
   const toast = useToast();
@@ -58,6 +59,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
 
   const isSelected = selectedStepId === id;
   const isTerminal = domain === 'terminal';
+  const activeRunning = status === 'running' || isRunning;
 
   const handleDrop = async (data: any) => {
     if (!data) return;
@@ -68,7 +70,6 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
     const [action, domain] = data.split('_');
     if (!action || !domain) return;
 
-    // Determine the correct 'app' value based on the domain
     let appValue: WorkflowStep['app'] = 'none';
     if (domain === 'web') appValue = 'web';
     else if (domain === 'os') appValue = 'os';
@@ -119,20 +120,52 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
   };
 
   return (
-    <div
+    <motion.div
       ref={nodeRef}
       onClick={toggleSelect}
       onDragOver={nodeDndService.handleDragOver}
       onDrop={(e) => nodeDndService.handleDrop(e, handleDrop)}
       onDragLeave={nodeDndService.handleDragLeave}
       data-node
+      animate={
+        activeRunning
+          ? {
+              boxShadow: [
+                '0 0 15px rgba(139,92,246,0.4)',
+                '0 0 35px rgba(139,92,246,0.85)',
+                '0 0 15px rgba(139,92,246,0.4)',
+              ],
+              borderColor: [
+                'rgba(139,92,246,0.7)',
+                'rgba(167,139,250,1)',
+                'rgba(139,92,246,0.7)',
+              ],
+              scale: [1, 1.015, 1],
+            }
+          : status === 'completed'
+            ? {
+                boxShadow: '0 0 25px rgba(34,197,94,0.3)',
+                borderColor: 'rgba(34,197,94,0.8)',
+              }
+            : status === 'failed'
+              ? {
+                  boxShadow: '0 0 25px rgba(239,68,68,0.35)',
+                  borderColor: 'rgba(239,68,68,0.8)',
+                }
+              : {}
+      }
+      transition={
+        activeRunning
+          ? { duration: 1.5, repeat: Infinity, ease: 'easeInOut' }
+          : { duration: 0.3 }
+      }
       className={clsx(
         'group relative flex flex-col min-w-[260px] px-5 py-4 rounded-3xl transition-all duration-300 cursor-pointer overflow-hidden',
         'border select-none active:scale-[0.98]',
         'backdrop-blur-2xl shadow-sm hover:shadow-md',
 
-        status === 'running'
-          ? 'bg-primary-500/10 border-primary-500 shadow-[0_0_40px_rgba(59,130,246,0.35)] ring-1 ring-primary-500'
+        activeRunning
+          ? 'bg-primary-500/10 border-primary-500 ring-2 ring-primary-500/80'
           : status === 'completed'
             ? 'bg-green-500/10 border-green-500 shadow-[0_0_30px_rgba(34,197,94,0.25)]'
             : status === 'failed'
@@ -141,13 +174,22 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
                 ? 'bg-violet-500/5 dark:bg-white/10 border-violet-500 dark:border-violet-400 shadow-[0_0_20px_rgba(139,92,246,0.15)] ring-1 ring-violet-500'
                 : 'bg-white dark:bg-white/3 border-gray-200 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/20 hover:bg-gray-50/50 dark:hover:bg-white/5',
       )}>
+      {/* n8n Glowing Ring Overlay for Running Nodes */}
+      {activeRunning && (
+        <motion.div
+          className="absolute -inset-1 rounded-3xl border-2 border-violet-500/60 pointer-events-none"
+          animate={{ opacity: [0.3, 0.9, 0.3], scale: [0.99, 1.01, 0.99] }}
+          transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      )}
+
       {/* Background patterns */}
       <div className="absolute inset-0 opacity-[0.04] pointer-events-none bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.7)_1px,transparent_1px)] bg-[length:18px_18px]" />
       <div className="flex items-center gap-4 relative z-10">
         <div
           className={clsx(
             'p-3 rounded-xl transition-all duration-300 shadow-inner',
-            status === 'running'
+            activeRunning
               ? 'bg-primary-100 dark:bg-primary-800 animate-spin-slow'
               : status === 'completed'
                 ? 'bg-green-100 dark:bg-green-800'
@@ -164,7 +206,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
             <h3
               className={clsx(
                 'font-bold truncate text-sm sm:text-base tracking-tight transition-colors',
-                status === 'running'
+                activeRunning
                   ? 'text-primary-600 dark:text-primary-400'
                   : status === 'completed'
                     ? 'text-green-600 dark:text-green-400'
@@ -180,7 +222,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
               <span
                 className={clsx(
                   'text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full border leading-none transition-all',
-                  status === 'running'
+                  activeRunning
                     ? 'bg-primary-500/10 border-primary-500 text-primary-500 animate-pulse'
                     : status === 'completed'
                       ? 'bg-green-500/10 border-green-500 text-green-500'
@@ -199,7 +241,7 @@ const Node = ({ title, domain, id, action, status = 'idle' }: NodeProps) => {
       {isSelected && (
         <div className="absolute right-0 top-0 w-1.5 h-full bg-violet-500 pointer-events-none" />
       )}
-    </div>
+    </motion.div>
   );
 };
 

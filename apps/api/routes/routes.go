@@ -7,6 +7,7 @@ import (
 
 	"server/handlers"
 	"server/middleware"
+	"server/internal/signaling"
 	routes_agents "server/routes/agents"
 	routes_ai "server/routes/ai"
 	routes_mcp "server/routes/mcp"
@@ -30,6 +31,11 @@ func Load() {
 	api := r.PathPrefix("/api").Subrouter()
 
 	api.HandleFunc("/logs", handlers.LogsHandler).Methods(http.MethodPost)
+
+	signalingHub := signaling.NewHub()
+	signalingHandler := signaling.NewHandler(signalingHub)
+	api.HandleFunc("/agent/signal", signalingHandler.SignalHandler)
+	api.HandleFunc("/agents/signal", signalingHandler.SignalHandler)
 
 	routes_runner.RegisterRoutes(api)
 	routes_workflow.RegisterRoutes(api)

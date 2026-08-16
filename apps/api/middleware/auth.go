@@ -27,7 +27,7 @@ type RefreshTokenResponse struct {
 
 const (
 	UserIDKey     ContextKey = "userID"
-	RunnerIDKey   ContextKey = "runnerName"
+	RunnerIDKey   ContextKey = "runnerID"
 	RunnerUUIDKey ContextKey = "runnerUUID"
 )
 
@@ -101,7 +101,7 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 
 	refreshTokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"agent_id": agentID,
-		"exp":      tokenExpires + 30*24*60*60, // 7 days
+		"exp":      tokenExpires + 30*24*60*60,
 	})
 	newRefreshToken, err := refreshTokenObj.SignedString([]byte(os.Getenv("RUNNER_JWT_SECRET")))
 	if err != nil {
@@ -127,7 +127,6 @@ func ValidateAgentRefreshToken(db *pgxpool.Pool, agentID string) (RefreshTokenRe
 func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 	return func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Skip auth check for OPTIONS (CORS preflight) requests
 			if r.Method == "OPTIONS" {
 				h.ServeHTTP(w, r)
 				return
@@ -151,31 +150,8 @@ func ValidateUserToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 				return
 			}
 
-			var onlineRunner string
-			var onlineRunnerUUID string
-
-			err = db.QueryRow(r.Context(), `
-				SELECT name, id FROM runners 
-				WHERE user_id=$1 AND revoked=false AND status='online'
-				LIMIT 1
-			`, userID).Scan(&onlineRunner, &onlineRunnerUUID)
-
-			if err != nil {
-				log.Printf("Database error: %v", err)
-				http.Error(w, "server error", http.StatusInternalServerError)
-				return
-			}
-
-			if onlineRunner == "" {
-				log.Printf("No online runner found for user: %s", userID)
-				http.Error(w, "No online runner found", http.StatusUnauthorized)
-				return
-			}
-
 			ctx := r.Context()
 			ctx = context.WithValue(ctx, ContextKey(UserIDKey), userID)
-			ctx = context.WithValue(ctx, ContextKey(RunnerIDKey), onlineRunner)
-			ctx = context.WithValue(ctx, ContextKey(RunnerUUIDKey), onlineRunnerUUID)
 			r = r.WithContext(ctx)
 
 			h.ServeHTTP(w, r)
@@ -218,12 +194,17 @@ func ValidateRunnerToken(db *pgxpool.Pool) func(http.Handler) http.Handler {
 			if db != nil {
 				err := db.QueryRow(r.Context(),
 					`SELECT id FROM runners 
-						WHERE name=$1 AND revoked=false
+						WHERE (id::text=$1 OR name=$1) AND revoked=false
 					`,
 					runnerID,
 				).Scan(&exists)
 
 				if err != nil {
+					if errors.Is(err, pgx.ErrNoRows) {
+						fmt.Println("❌ Runner not found or revoked:", runnerID)
+						http.Error(w, "unauthorized", http.StatusUnauthorized)
+						return
+					}
 					fmt.Println("❌ Database error:", err)
 					http.Error(w, "database error", http.StatusInternalServerError)
 					return

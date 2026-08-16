@@ -38,9 +38,7 @@ const useWorkflowStatusStream = (
       try {
         const data = JSON.parse(event.data);
 
-        if (data.workflow_id !== workflowIdRef.current) {
-          return;
-        }
+        if (!data.step_id) return;
 
         const updatedNodes = TreeArrayHelpers.updateNodeProperty(
           nodesRef.current,
@@ -52,6 +50,39 @@ const useWorkflowStatusStream = (
         dispatch({
           type: 'UPDATE_STEP',
           payload: updatedNodes,
+        });
+
+        const targetStep = TreeArrayHelpers.findNode(nodesRef.current, data.step_id);
+        const stepTitle = targetStep?.title || data.step_id;
+        const level =
+          data.status === 'completed'
+            ? 'success'
+            : data.status === 'failed'
+              ? 'error'
+              : data.status === 'running'
+                ? 'info'
+                : 'info';
+
+        const logMessage =
+          data.message ||
+          (data.status === 'running'
+            ? `Executing step: ${stepTitle}`
+            : data.status === 'completed'
+              ? `Step completed successfully: ${stepTitle}`
+              : data.status === 'failed'
+                ? `Step execution failed: ${stepTitle}`
+                : `Step status updated to ${data.status}: ${stepTitle}`);
+
+        dispatch({
+          type: 'ADD_EXECUTION_LOG',
+          payload: {
+            id: `${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+            timestamp: new Date().toLocaleTimeString(),
+            level,
+            stepId: data.step_id,
+            stepTitle,
+            message: logMessage,
+          },
         });
 
         if (data.status === 'failed') {

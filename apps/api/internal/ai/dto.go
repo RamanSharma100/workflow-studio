@@ -1,7 +1,8 @@
 package ai
 
 type ChatRequest struct {
-	Message string `json:"message"`
+	Message         string      `json:"message"`
+	CurrentWorkflow interface{} `json:"currentWorkflow,omitempty"`
 }
 
 type ChatResponse struct {

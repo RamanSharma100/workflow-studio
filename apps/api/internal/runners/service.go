@@ -55,11 +55,16 @@ func (s *Service) SendToRunner(runnerID string, payload interface{}) error {
 		return err
 	}
 
-	if ok := s.registery.SendToRunner(runnerID, string(data)); !ok {
-		return fmt.Errorf("runner not connected")
+	if ok := s.registery.SendToRunner(runnerID, string(data)); ok {
+		return nil
 	}
 
-	return nil
+	if s.registery.Count() > 0 {
+		s.registery.SendToAll(string(data))
+		return nil
+	}
+
+	return fmt.Errorf("no connected runner found")
 }
 
 func (s *Service) Heartbeat(runnerId string) bool {

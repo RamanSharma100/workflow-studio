@@ -45,7 +45,7 @@ export class WorkflowService {
     const payload = {
       name: workflow.name,
       description: workflow.description,
-      data: workflow.data ?? null,
+      data: workflow.data ? [workflow.data] : null,
     };
 
     return await api.post('/workflow', payload);
@@ -79,7 +79,7 @@ export class WorkflowService {
     const payload = {
       name: workflow.name,
       description: workflow.description,
-      data: workflow.data,
+      data: workflow.data ? [workflow.data] : undefined,
     };
     return await api.patch(`/workflow/${id}`, payload);
   };
@@ -111,10 +111,9 @@ export class WorkflowService {
 
   static run = async (
     api: UseAPIReturn,
-    workflow: Workflow, // Pass the whole workflow object
+    workflow: Workflow,
     toast: ToastContextProps,
   ) => {
-    // Recursive function to check if we have any functional nodes (non-terminal)
     const hasFunctionalSteps = (steps: WorkflowStep[]): boolean => {
       for (const step of steps) {
         if (step.domain !== 'terminal') return true;
@@ -129,9 +128,30 @@ export class WorkflowService {
       );
     }
 
-    if (!workflow.settings?.agentIds || workflow.settings.agentIds.length === 0) {
+    let targetAgentIds = workflow.settings?.agentIds || [];
+    if (targetAgentIds.length === 0) {
+      try {
+        const runners = await api.get('/runner/list');
+        const runnerList = Array.isArray(runners) ? runners : runners?.data || [];
+        if (runnerList.length > 0) {
+          const firstRunner = runnerList[0];
+          targetAgentIds = [firstRunner.id || firstRunner.runner_id];
+        } else {
+          const agents = await api.get('/agents');
+          const agentList = Array.isArray(agents) ? agents : agents?.data || [];
+          if (agentList.length > 0) {
+            const firstAgent = agentList[0];
+            targetAgentIds = [firstAgent.id || firstAgent.runner_id];
+          }
+        }
+      } catch (e) {
+        // ignore fallback fetch error
+      }
+    }
+
+    if (targetAgentIds.length === 0) {
       return toast.error(
-        'Please select at least one execution agent target in settings before running the workflow',
+        'No active runner agent connected. Please start your runner service (cargo run) before running the workflow.',
       );
     }
 
@@ -139,7 +159,7 @@ export class WorkflowService {
       const res = await api.post(`/runner/trigger`, {
         session_id: `session_${Date.now()}`,
         workflow: workflow,
-        agent_ids: workflow.settings?.agentIds ?? [],
+        agent_ids: targetAgentIds,
       });
 
       const message = res?.message || 'Workflow triggered successfully';
@@ -148,7 +168,6 @@ export class WorkflowService {
       let errorMessage = 'Execution failed';
 
       if (error.response) {
-        // Backend received the request and responded with a non-2xx status
         errorMessage =
           typeof error.response.data === 'string'
             ? error.response.data
@@ -156,11 +175,9 @@ export class WorkflowService {
               error.response.data.error ||
               errorMessage;
       } else if (error.request) {
-        // Request was made but no response was received (Network Error / Server Offline)
         errorMessage =
           'Network Error: Cannot reach the backend server. Is it running on port 8080?';
       } else {
-        // Something happened in setting up the request
         errorMessage = error.message;
       }
 

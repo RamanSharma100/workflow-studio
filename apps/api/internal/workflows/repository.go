@@ -2,6 +2,7 @@ package workflows
 
 import (
 	"context"
+	"encoding/json"
 
 	"server/db"
 
@@ -21,6 +22,18 @@ func CreateWorkflowQuery(
 		Data:        req.Data,
 	}
 
+	var dataStrings []string
+	if req.Data != nil {
+		dataStrings = make([]string, len(req.Data))
+		for i, item := range req.Data {
+			b, err := json.Marshal(item)
+			if err != nil {
+				return nil, err
+			}
+			dataStrings[i] = string(b)
+		}
+	}
+
 	err := db.Pool.QueryRow(
 		ctx,
 		`
@@ -30,7 +43,7 @@ func CreateWorkflowQuery(
 			user_id,
 			data
 		)
-		VALUES ($1, $2, $3, $4)
+		VALUES ($1, $2, $3, $4::jsonb[])
 		RETURNING
 			id,
 			created_at,
@@ -41,7 +54,7 @@ func CreateWorkflowQuery(
 		workflow.Name,
 		workflow.Description,
 		workflow.UserID,
-		workflow.Data,
+		dataStrings,
 	).Scan(
 		&workflow.ID,
 		&workflow.CreatedAt,
@@ -189,6 +202,20 @@ func UpdateWorkflowQuery(
 	var description *string
 	var data []interface{}
 
+	var dataStrings []string
+	var dataStringsPtr *[]string
+	if req.Data != nil {
+		dataStrings = make([]string, len(*req.Data))
+		for i, item := range *req.Data {
+			b, err := json.Marshal(item)
+			if err != nil {
+				return nil, err
+			}
+			dataStrings[i] = string(b)
+		}
+		dataStringsPtr = &dataStrings
+	}
+
 	err := db.Pool.QueryRow(
 		ctx,
 		`
@@ -196,7 +223,7 @@ func UpdateWorkflowQuery(
 		SET
 			name = COALESCE($1, name),
 			description = COALESCE($2, description),
-			data = COALESCE($3, data),
+			data = COALESCE($3::jsonb[], data),
 			last_run_status = COALESCE($4, last_run_status),
 			last_run_at = CASE
 				WHEN $4 IS NOT NULL THEN NOW()
@@ -218,7 +245,7 @@ func UpdateWorkflowQuery(
 		`,
 		req.Name,
 		req.Description,
-		req.Data,
+		dataStringsPtr,
 		req.LastRunStatus,
 		workflowID,
 		userID,

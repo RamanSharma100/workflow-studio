@@ -17,6 +17,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const CreateNewPage = lazy(() => import('./pages/dashboard/studio/New'));
 const StudioHome = lazy(() => import('./pages/dashboard/studio/StudioHome'));
 const SettingsPage = lazy(() => import('./pages/dashboard/Settings'));
+const RemoteControlPage = lazy(() => import('./pages/RemoteControlPage'));
 
 interface RouteConfig {
   path?: string;
@@ -79,6 +80,16 @@ const appRoutes: RouteConfig[] = [
         path: 'settings',
         isPrivate: true,
         element: <SettingsPage />,
+      },
+      {
+        path: 'remote-control',
+        isPrivate: true,
+        element: <RemoteControlPage />,
+      },
+      {
+        path: 'remote-control/:agentId',
+        isPrivate: true,
+        element: <RemoteControlPage />,
       },
     ],
   },

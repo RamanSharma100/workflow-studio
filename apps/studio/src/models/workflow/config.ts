@@ -17,14 +17,17 @@ export const WorkflowConfigs = {
     url: z.string().url().describe('The destination URL to navigate to') 
   }).strict(),
   WebWaitForSelector: z.object({
-    selector: z.string().min(1).describe('CSS selector to wait for'),
+    selector: z.string().min(1).describe('The selector value'),
+    selectorType: z.enum(['css', 'xpath', 'text', 'custom', 'id', 'name', 'linkText', 'tagName', 'className']).default('css').optional().describe('Selector query type'),
     timeoutMs: z.number().int().positive().max(120_000).default(15000).describe('Timeout in milliseconds'),
   }).strict(),
   WebClick: z.object({ 
-    selector: z.string().min(1).describe('CSS selector of the element to click') 
+    selector: z.string().min(1).describe('The selector value'),
+    selectorType: z.enum(['css', 'xpath', 'text', 'custom', 'id', 'name', 'linkText', 'tagName', 'className']).default('css').optional().describe('Selector query type'),
   }).strict(),
   WebType: z.object({
-    selector: z.string().min(1).describe('CSS selector of the input field'),
+    selector: z.string().min(1).describe('The selector value'),
+    selectorType: z.enum(['css', 'xpath', 'text', 'custom', 'id', 'name', 'linkText', 'tagName', 'className']).default('css').optional().describe('Selector query type'),
     text: z.string().describe('The text to enter into the field'),
     clear: z.boolean().default(true).describe('Whether to clear existing text before typing'),
   }).strict(),
@@ -38,6 +41,17 @@ export const WorkflowConfigs = {
     saveAs: z.string().min(1).default('screenshot').describe('Variable name to store the screenshot identifier'),
   }).strict(),
   WebClose: z.object({}).strict(),
+  WebScrape: z.object({
+    selector: z.string().min(1).describe('The selector value'),
+    selectorType: z.enum(['css', 'xpath', 'text', 'custom', 'id', 'name', 'linkText', 'tagName', 'className']).default('css').optional().describe('Selector query type'),
+    property: z.enum(['text', 'html', 'xhtml', 'outerHTML', 'value', 'href', 'src']).default('text').describe('The property to scrape'),
+    saveAs: z.string().min(1).default('scraped_data').describe('Variable name to store the scraped result'),
+  }).strict(),
+  WebKeyPress: z.object({
+    selector: z.string().optional().describe('The element selector value (optional)'),
+    selectorType: z.enum(['css', 'xpath', 'text', 'custom', 'id', 'name', 'linkText', 'tagName', 'className']).default('css').optional().describe('Selector query type'),
+    keys: z.array(z.string().min(1)).min(1).describe('Array of keys to press (e.g. ["Control", "C"])'),
+  }).strict(),
   OSOpenApp: z.object({
     app: z.string().min(1).describe('Application name or absolute path'),
     args: z.array(z.string()).default([]).describe('CLI arguments for the application'),

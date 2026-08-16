@@ -41,8 +41,23 @@ pub fn create_capabilities(
             }
 
             if let Some(binary) = chrome_binary {
-                caps.set_binary(binary)
-                    .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+                if std::path::Path::new(binary).exists() {
+                    caps.set_binary(binary)
+                        .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+                } else {
+                    let system_paths = [
+                        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+                        r"C:\Program Files\Google\Chrome Beta\Application\chrome.exe",
+                    ];
+                    for sys_path in &system_paths {
+                        if std::path::Path::new(sys_path).exists() {
+                            caps.set_binary(sys_path)
+                                .map_err(|e| OrchestratorError::Service(e.to_string()))?;
+                            break;
+                        }
+                    }
+                }
             }
 
             Ok(caps.into())

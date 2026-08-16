@@ -135,12 +135,33 @@ async fn fetch_from_api(api_url: &str, runner_id: Option<&str>, token: Option<&s
     }
 }
 
+async fn start_signaling_loop(api_url: String, runner_id: String) {
+    let ws_url = format!("{}/api/agent/signal?agent_id={}", api_url.replace("http", "ws"), runner_id);
+    tokio::spawn(async move {
+        loop {
+            println!("🌐 Connecting runner to signaling hub: {}", ws_url);
+            if let Ok((ws_stream, _)) = tokio_tungstenite::connect_async(&ws_url).await {
+                println!("✅ Runner signaling WebSocket connected!");
+                let (_, mut read) = ws_stream.split();
+                while let Some(msg) = read.next().await {
+                    if let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = msg {
+                        println!("📩 Runner WebRTC signal received: {}", text);
+                    }
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        }
+    });
+}
+
 async fn connect_to_sse(
     runner_id: &str,
     token: &str,
     args: &Args,
 ) -> anyhow::Result<()> {
     let heartbeat_client = ReqwestClient::new();
+
+    start_signaling_loop(args.api_url.clone(), runner_id.to_string()).await;
 
     let mut missed_heartbeats = 0usize;
     let mut last_ping = std::time::Instant::now();
@@ -223,9 +244,11 @@ async fn connect_to_sse(
                     }
 
                     let data = ev.data;
+                    println!("📩 Received event '{}' (data len: {})", ev.event_type, data.len());
 
                     match serde_json::from_str::<types::RunReq>(&data) {
                         Ok(req_res) => {
+                            println!("🚀 Dispatching workflow execution (session: {:?})!", req_res.session_id);
                             agent_pool::dispatch_workflow(
                                 req_res,
                                 args.api_url.clone(),

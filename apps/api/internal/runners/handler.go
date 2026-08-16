@@ -87,7 +87,8 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			fmt.Fprintf(w, "data: %s\n\n", msg)
+			fmt.Printf("Sending SSE trigger to runner %s (len: %d)\n", runnerId, len(msg))
+			fmt.Fprintf(w, "event: workflow_run\ndata: %s\n\n", msg)
 			flusher.Flush()
 		case <-ctx.Done():
 			return
@@ -117,34 +118,18 @@ func (h *Handler) Trigger(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "at least one agent_id is required", http.StatusBadRequest)
 		return
 	}
-
-	runnerId := r.Context().Value(
-		middleware.ContextKey(middleware.RunnerIDKey),
-	)
-
-	runnerUUID := r.Context().Value(
-		middleware.ContextKey(middleware.RunnerUUIDKey),
-	)
-
-	if runnerId == nil || runnerUUID == nil {
-		http.Error(w, "runner not found", http.StatusForbidden)
+	
+	var runnerID string
+	if runnerIdVal, ok := r.Context().Value(middleware.ContextKey(middleware.RunnerIDKey)).(string); ok && runnerIdVal != "" {
+		runnerID = runnerIdVal
+		} else if len(req.AgentIDs) > 0 {
+			runnerID = req.AgentIDs[0]
+		}
+		fmt.Println("runnerId: ", runnerID)
+	if runnerID == "" {
+		http.Error(w, "no target runner connected", http.StatusBadRequest)
 		return
 	}
-
-	runnerID := runnerId.(string)
-	rnerUUID := runnerUUID.(string)
-
-	resolvedAgentIDs, err := h.agentService.ResolveAgentIDs(
-		r.Context(),
-		rnerUUID,
-		req.AgentIDs,
-	)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	req.AgentIDs = resolvedAgentIDs
 
 	var workflowMap map[string]interface{}
 	if err := json.Unmarshal(req.Workflow, &workflowMap); err == nil {
@@ -154,7 +139,7 @@ func (h *Handler) Trigger(w http.ResponseWriter, r *http.Request) {
 					UPDATE workflows
 					SET run_count = run_count + 1,
 					    last_run_at = NOW()
-					WHERE id = $1
+					WHERE id::text = $1
 				`, workflowID)
 				if dbErr != nil {
 					fmt.Println("Failed to increment run count:", dbErr)
@@ -163,9 +148,7 @@ func (h *Handler) Trigger(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	err = h.service.SendToRunner(runnerID, req)
-
-	if err != nil {
+	if err := h.service.SendToRunner(runnerID, req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
