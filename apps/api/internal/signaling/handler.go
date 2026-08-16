@@ -53,11 +53,16 @@ func (h *Handler) SignalHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
+	remoteAddr := r.RemoteAddr
+	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+		remoteAddr = strings.Split(fwd, ",")[0]
+	}
+
 	ch := make(chan []byte, 100)
-	h.hub.Register(clientID, ch)
+	h.hub.Register(clientID, remoteAddr, ch)
 	defer h.hub.Unregister(clientID)
 
-	fmt.Printf("WebRTC Signaling Client connected: %s\n", clientID)
+	fmt.Printf("WebRTC Signaling Client connected: %s (IP: %s)\n", clientID, remoteAddr)
 
 	go func() {
 		for msg := range ch {
@@ -79,6 +84,10 @@ func (h *Handler) SignalHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		signal.From = clientID
+		if signal.To != "" {
+			signal.IsSameMachine = h.hub.IsSameMachine(clientID, signal.To)
+		}
+
 		payload, err := json.Marshal(signal)
 		if err != nil {
 			continue
