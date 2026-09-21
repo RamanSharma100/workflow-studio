@@ -1,46 +1,21 @@
 import { useReducer, useEffect, type ReactNode } from 'react';
-import type { FlowAction, FlowState } from '../types/flowstate';
+import type { FlowAction, FlowState, GraphSnapshot } from '../types/flowstate';
 import { v4 as uuidv4 } from 'uuid';
 import { WorkflowContext } from './contexts';
-import { type Workflow, type WorkflowStep } from '@/models/workflow';
+import { type Workflow } from '@/models/workflow';
 import { type WorkflowData } from '@/services/workflow.service';
-
-const getInitialSteps = (data?: WorkflowStep[]): WorkflowStep[] => {
-  if (data && data.length > 0) {
-    return data;
-  }
-  return [
-    {
-      id: uuidv4(),
-      title: 'Start',
-      domain: 'terminal',
-      action: 'none',
-      app: 'none',
-      config: {},
-      position: { x: 0, y: 0 },
-      onFail: 'stop',
-      children: [],
-    },
-    {
-      id: uuidv4(),
-      title: 'End',
-      domain: 'terminal',
-      action: 'none',
-      app: 'none',
-      config: { ms: 0 },
-      position: { x: 0, y: 0 },
-      onFail: 'stop',
-      children: [],
-    },
-  ];
-};
+import { treeToGraph } from '@/utils';
 
 const getInitialState = (workflowData?: WorkflowData): FlowState => {
   const dataObj = Array.isArray(workflowData?.data)
     ? workflowData.data[0]
     : workflowData?.data;
 
-  const initialSteps = getInitialSteps(dataObj?.steps);
+  const rawSteps = dataObj?.steps;
+  const rawEdges = dataObj?.edges || [];
+  const { steps, edges } = treeToGraph(rawSteps, rawEdges);
+
+  const initialSnapshot: GraphSnapshot = { steps, edges };
 
   return {
     workflow: {
@@ -48,17 +23,18 @@ const getInitialState = (workflowData?: WorkflowData): FlowState => {
       name: workflowData?.name || 'Untitled Workflow',
       description: workflowData?.description || '',
       variables: dataObj?.variables || {},
-      steps: initialSteps,
+      steps,
+      edges,
       settings: {
         execution: dataObj?.settings?.execution || 'sequential',
         os: dataObj?.settings?.os || 'linux',
         agentIds: dataObj?.settings?.agentIds || [],
         retry: dataObj?.settings?.retry || { count: 0, delayMs: 0 },
       },
-    } as unknown as Workflow,
+    } as unknown as Workflow & { edges?: typeof edges },
     selectedStepId: null,
     screenshot: null,
-    history: [initialSteps],
+    history: [initialSnapshot],
     historyIndex: 0,
     executionLogs: [],
   };
@@ -66,11 +42,37 @@ const getInitialState = (workflowData?: WorkflowData): FlowState => {
 
 const reducer = (state: FlowState, action: FlowAction): FlowState => {
   switch (action.type) {
+    case 'UPDATE_GRAPH': {
+      const newSnapshot: GraphSnapshot = {
+        steps: action.payload.steps,
+        edges: action.payload.edges,
+      };
+      const newHistory = state.history.slice(0, state.historyIndex + 1);
+      newHistory.push(newSnapshot);
+
+      return {
+        ...state,
+        workflow: {
+          ...state.workflow,
+          steps: action.payload.steps,
+          edges: action.payload.edges,
+        },
+        history: newHistory,
+        historyIndex: newHistory.length - 1,
+      };
+    }
+
     case 'ADD_STEP':
     case 'UPDATE_STEP':
     case 'REMOVE_STEP': {
+      const currentEdges = state.workflow.edges || [];
+      const newSnapshot: GraphSnapshot = {
+        steps: action.payload,
+        edges: currentEdges,
+      };
       const newHistory = state.history.slice(0, state.historyIndex + 1);
-      newHistory.push(action.payload);
+      newHistory.push(newSnapshot);
+
       return {
         ...state,
         workflow: { ...state.workflow, steps: action.payload },
@@ -79,13 +81,70 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
       };
     }
 
+    case 'SET_EDGES': {
+      const currentSteps = state.workflow.steps || [];
+      const newSnapshot: GraphSnapshot = {
+        steps: currentSteps,
+        edges: action.payload,
+      };
+      const newHistory = state.history.slice(0, state.historyIndex + 1);
+      newHistory.push(newSnapshot);
+
+      return {
+        ...state,
+        workflow: { ...state.workflow, edges: action.payload },
+        history: newHistory,
+        historyIndex: newHistory.length - 1,
+      };
+    }
+
+    case 'ADD_EDGE': {
+      const currentEdges = state.workflow.edges || [];
+      const updatedEdges = [...currentEdges, action.payload];
+      const newSnapshot: GraphSnapshot = {
+        steps: state.workflow.steps,
+        edges: updatedEdges,
+      };
+      const newHistory = state.history.slice(0, state.historyIndex + 1);
+      newHistory.push(newSnapshot);
+
+      return {
+        ...state,
+        workflow: { ...state.workflow, edges: updatedEdges },
+        history: newHistory,
+        historyIndex: newHistory.length - 1,
+      };
+    }
+
+    case 'REMOVE_EDGE': {
+      const currentEdges = state.workflow.edges || [];
+      const updatedEdges = currentEdges.filter((e) => e.id !== action.payload);
+      const newSnapshot: GraphSnapshot = {
+        steps: state.workflow.steps,
+        edges: updatedEdges,
+      };
+      const newHistory = state.history.slice(0, state.historyIndex + 1);
+      newHistory.push(newSnapshot);
+
+      return {
+        ...state,
+        workflow: { ...state.workflow, edges: updatedEdges },
+        history: newHistory,
+        historyIndex: newHistory.length - 1,
+      };
+    }
+
     case 'UNDO': {
       if (state.historyIndex <= 0) return state;
       const prevIndex = state.historyIndex - 1;
-      const prevSteps = state.history[prevIndex];
+      const prevSnapshot = state.history[prevIndex];
       return {
         ...state,
-        workflow: { ...state.workflow, steps: prevSteps },
+        workflow: {
+          ...state.workflow,
+          steps: prevSnapshot.steps,
+          edges: prevSnapshot.edges,
+        },
         historyIndex: prevIndex,
       };
     }
@@ -93,10 +152,14 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
     case 'REDO': {
       if (state.historyIndex >= state.history.length - 1) return state;
       const nextIndex = state.historyIndex + 1;
-      const nextSteps = state.history[nextIndex];
+      const nextSnapshot = state.history[nextIndex];
       return {
         ...state,
-        workflow: { ...state.workflow, steps: nextSteps },
+        workflow: {
+          ...state.workflow,
+          steps: nextSnapshot.steps,
+          edges: nextSnapshot.edges,
+        },
         historyIndex: nextIndex,
       };
     }
@@ -111,6 +174,7 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
             ...state.workflow.settings,
             ...(action.payload.settings || {}),
           },
+          edges: action.payload.edges || state.workflow.edges || [],
         },
       };
 
@@ -155,9 +219,15 @@ const WorkflowProvider = ({
       initialWorkflow.data.steps &&
       initialWorkflow.data.steps.length > 0
     ) {
-      if (initialWorkflow.data.steps !== state.workflow.steps) {
-        dispatch({ type: 'UPDATE_STEP', payload: initialWorkflow.data.steps });
-      }
+      const { steps, edges } = treeToGraph(
+        initialWorkflow.data.steps,
+        (initialWorkflow.data as any).edges || [],
+      );
+
+      dispatch({
+        type: 'UPDATE_GRAPH',
+        payload: { steps, edges },
+      });
     }
   }, [initialWorkflow]);
 
@@ -169,3 +239,4 @@ const WorkflowProvider = ({
 };
 
 export default WorkflowProvider;
+

@@ -50,7 +50,32 @@ func ListWorkflowsHandler(
 	userID := r.Context().
 		Value(middleware.ContextKey("userID")).(string)
 
+	nodeType := r.URL.Query().Get("nodeType")
+
 	workflows, err := ListWorkflows(
+		r.Context(),
+		userID,
+		nodeType,
+	)
+
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(workflows)
+}
+
+func GetNodeAnalyticsHandler(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+
+	userID := r.Context().
+		Value(middleware.ContextKey("userID")).(string)
+
+	analytics, err := GetNodeAnalytics(
 		r.Context(),
 		userID,
 	)
@@ -60,8 +85,10 @@ func ListWorkflowsHandler(
 		return
 	}
 
-	json.NewEncoder(w).Encode(workflows)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(analytics)
 }
+
 
 func GetWorkflowHandler(
 	w http.ResponseWriter,

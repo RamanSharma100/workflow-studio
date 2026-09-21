@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -68,4 +69,74 @@
     -ms-overflow-style: none;  /* IE and Edge */
     scrollbar-width: none;  /* Firefox */
   }
+}
+
+/* React Flow Custom Theme Overrides */
+.react-flow {
+  --xy-edge-stroke: #8b5cf6;
+  --xy-edge-stroke-selected: #a855f7;
+  --xy-connectionline-stroke: #8b5cf6;
+  --xy-node-border-radius: 1.5rem;
+}
+
+[data-theme="dark"] .react-flow {
+  --xy-edge-stroke: #7c3aed;
+  --xy-edge-stroke-selected: #a855f7;
+  --xy-connectionline-stroke: #a78bfa;
+}
+
+.react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 2px solid #8b5cf6;
+  background-color: #ffffff;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme="dark"] .react-flow__handle {
+  background-color: #1e1b4b;
+  border-color: #a78bfa;
+}
+
+.react-flow__handle:hover {
+  transform: scale(1.35);
+  box-shadow: 0 0 10px #8b5cf6;
+}
+
+.react-flow__handle-connecting {
+  background-color: #8b5cf6;
+  box-shadow: 0 0 12px #8b5cf6;
+}
+
+.react-flow__controls {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  transition: all 0.15s ease;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.react-flow__minimap {
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  background: var(--color-bg) !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
 }

@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import useWorkflow from '@/hooks/useWorkflow';
 import { TreeArrayHelpers } from '@/utils';
 import { Input } from '@/shared';
@@ -8,8 +9,9 @@ import {
   FaChevronRight,
   FaTrash,
   FaCopy,
-  FaInfoCircle,
   FaPlus,
+  FaSync,
+  FaExclamationTriangle,
 } from 'react-icons/fa';
 import { WorkflowStepSchema, type WorkflowStep } from '@/models/workflow';
 import { v4 as uuidv4 } from 'uuid';
@@ -22,6 +24,8 @@ import LogicDomainProperties from './properties/LogicProperties';
 import clsx from 'clsx';
 import PropertyItem from './properties/PropertyItem';
 import useAPI from '@/hooks/useAPI';
+import useToast from '@/hooks/useToast';
+import { WorkflowService } from '@/services/workflow.service';
 import type { AgentDTO } from '../agents/schema';
 
 type PropertySectionProps = {
@@ -64,10 +68,30 @@ const PropertySection = ({
 
 const PropertiesBar = () => {
   const api = useAPI(true);
+  const toast = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
   const {
     state: { selectedStepId, workflow },
     dispatch,
   } = useWorkflow();
+
+  const [isConfirmingDeleteWorkflow, setIsConfirmingDeleteWorkflow] = useState(false);
+
+  const deleteWorkflowMutation = useMutation({
+    mutationFn: async () => {
+      return await WorkflowService.delete(api, workflow.id);
+    },
+    onSuccess: () => {
+      toast.success('Workflow deleted successfully!');
+      queryClient.invalidateQueries({ queryKey: ['dashboard-workflows'] });
+      navigate('/dashboard/studio');
+    },
+    onError: (error: any) => {
+      toast.error(`Failed to delete workflow: ${error.message || 'Unknown error'}`);
+    },
+  });
 
   const nodes = workflow.steps;
 
@@ -120,7 +144,8 @@ const PropertiesBar = () => {
   const selectedNode = useMemo(
     () =>
       selectedStepId
-        ? TreeArrayHelpers.findNode<WorkflowStep>(nodes, selectedStepId)
+        ? nodes.find((n) => n.id === selectedStepId) ||
+          TreeArrayHelpers.findNode<WorkflowStep>(nodes, selectedStepId)
         : null,
     [nodes, selectedStepId],
   );
@@ -144,15 +169,16 @@ const PropertiesBar = () => {
         current[keys[keys.length - 1]] = value;
       }
 
-      const updatedNodes = TreeArrayHelpers.updateNode<WorkflowStep>(
-        nodes,
-        selectedNode.id,
-        updatedNode,
+      const updatedNodes = nodes.map((n) =>
+        n.id === selectedNode.id ? updatedNode : n,
       );
 
-      dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });
+      dispatch({
+        type: 'UPDATE_GRAPH',
+        payload: { steps: updatedNodes, edges: workflow.edges || [] },
+      });
     },
-    [selectedNode, nodes, dispatch],
+    [selectedNode, nodes, workflow.edges, dispatch],
   );
 
   const selectedAgentIds = useMemo(
@@ -195,23 +221,38 @@ const PropertiesBar = () => {
 
   const deleteNode = () => {
     if (!selectedNode || selectedNode.domain === 'terminal') return;
-    const updatedNodes = TreeArrayHelpers.deleteNode(nodes, selectedNode.id);
-    dispatch({ type: 'REMOVE_STEP', payload: updatedNodes });
+    const updatedNodes = nodes.filter((n) => n.id !== selectedNode.id);
+    const updatedEdges = (workflow.edges || []).filter(
+      (e) => e.source !== selectedNode.id && e.target !== selectedNode.id,
+    );
+    dispatch({
+      type: 'UPDATE_GRAPH',
+      payload: { steps: updatedNodes, edges: updatedEdges },
+    });
     dispatch({ type: 'SET_SELECTED_STEP', payload: null });
   };
 
   const duplicateNode = () => {
     if (!selectedNode) return;
+    const newId = uuidv4();
     const newNode: WorkflowStep = WorkflowStepSchema.parse({
       ...selectedNode,
-      id: uuidv4(),
+      id: newId,
       title: `${selectedNode.title || selectedNode.domain} (Copy)`,
+      position: {
+        x: (selectedNode.position?.x || 250) + 40,
+        y: (selectedNode.position?.y || 50) + 40,
+      },
       children: [],
     });
     const updatedNodes: WorkflowStep[] = [...nodes, newNode];
-    dispatch({ type: 'ADD_STEP', payload: updatedNodes });
-    dispatch({ type: 'SET_SELECTED_STEP', payload: newNode.id });
+    dispatch({
+      type: 'UPDATE_GRAPH',
+      payload: { steps: updatedNodes, edges: workflow.edges || [] },
+    });
+    dispatch({ type: 'SET_SELECTED_STEP', payload: newId });
   };
+
 
   return (
     // data-properties-bar on outermost element
@@ -422,6 +463,56 @@ const PropertiesBar = () => {
               </div>
             </div>
           </PropertySection>
+
+          {/* Danger Zone */}
+          <PropertySection title="Danger Zone" defaultOpen={false}>
+            <div className="p-3.5 rounded-2xl border border-red-500/20 bg-red-500/5 space-y-3 mt-2">
+              <div>
+                <h4 className="text-xs font-bold text-red-500 flex items-center gap-1.5">
+                  <FaExclamationTriangle className="w-3.5 h-3.5" /> Delete Workflow
+                </h4>
+                <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
+                  Permanently delete this entire workflow and all its graph steps. This action cannot be undone.
+                </p>
+              </div>
+
+              {isConfirmingDeleteWorkflow ? (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-semibold text-red-400">
+                    Are you sure you want to delete &ldquo;{workflow.name}&rdquo;?
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => deleteWorkflowMutation.mutate()}
+                      disabled={deleteWorkflowMutation.isPending}
+                      className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-red-600/30">
+                      {deleteWorkflowMutation.isPending ? (
+                        <FaSync className="animate-spin w-3 h-3" />
+                      ) : (
+                        <FaTrash className="w-2.5 h-2.5" />
+                      )}
+                      Yes, Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsConfirmingDeleteWorkflow(false)}
+                      className="py-1.5 px-3 rounded-lg text-xs font-semibold border border-border bg-surface text-text hover:bg-surface/80 transition-colors">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingDeleteWorkflow(true)}
+                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold text-red-500 hover:text-white bg-red-500/10 hover:bg-red-600 border border-red-500/20 hover:border-red-600 transition-all">
+                  <FaTrash className="w-3 h-3" />
+                  Delete Entire Workflow
+                </button>
+              )}
+            </div>
+          </PropertySection>
         </div>
       ) : (
         <>
@@ -478,13 +569,16 @@ const PropertiesBar = () => {
                       action: e.target.value as any,
                       config: {},
                     };
-                    const updatedNodes =
-                      TreeArrayHelpers.updateNode<WorkflowStep>(
-                        nodes,
-                        selectedNode.id,
-                        updatedNode,
-                      );
-                    dispatch({ type: 'UPDATE_STEP', payload: updatedNodes });
+                    const updatedNodes = nodes.map((n) =>
+                      n.id === selectedNode.id ? updatedNode : n,
+                    );
+                    dispatch({
+                      type: 'UPDATE_GRAPH',
+                      payload: {
+                        steps: updatedNodes,
+                        edges: workflow.edges || [],
+                      },
+                    });
                   }}
                   className="w-full px-3 py-2 rounded-lg text-sm bg-surface border border-border text-text focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 outline-none transition-all">
                   {WorkflowActions[

@@ -49,7 +49,6 @@ export const RemoteControlPage: React.FC = () => {
     frameImage,
     dimensions,
     isSameMachine,
-    agentMeta,
     error,
     videoRef,
     connect,

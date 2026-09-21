@@ -27,9 +27,15 @@ func RegisterRoutes(router *mux.Router) {
 	).Methods(http.MethodGet)
 
 	router.HandleFunc(
+		"/analytics/nodes",
+		workflows.GetNodeAnalyticsHandler,
+	).Methods(http.MethodGet)
+
+	router.HandleFunc(
 		"/{id}",
 		workflows.GetWorkflowHandler,
 	).Methods(http.MethodGet)
+
 
 	router.HandleFunc(
 		"/{id}",

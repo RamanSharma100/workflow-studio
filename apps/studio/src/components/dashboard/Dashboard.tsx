@@ -31,6 +31,11 @@ const Dashboard = () => {
     },
   });
 
+  const { data: nodeAnalytics = [] } = useQuery<{ type: string; count: number }[]>({
+    queryKey: ['node-analytics'],
+    queryFn: async () => await WorkflowService.getNodeAnalytics(api),
+  });
+
   const { data: runners = [], isLoading: runnersLoading } = useQuery<any[]>({
     queryKey: ['runner-list'],
     queryFn: async () => {
@@ -47,8 +52,6 @@ const Dashboard = () => {
   } = useQuery({
     queryKey: ['dashboard-workflows'],
     queryFn: async () => await WorkflowService.getAll(api),
-    // refetchInterval: 5000,
-    // refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
     retry: 1,
   });
@@ -57,6 +60,7 @@ const Dashboard = () => {
     refetch();
     refetchWorkflows();
   };
+
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
@@ -242,6 +246,39 @@ const Dashboard = () => {
             </Card>
           </div>
         )}
+
+        {/* Node Distribution Analytics Row */}
+        {nodeAnalytics && nodeAnalytics.length > 0 && (
+          <Card className="p-6 mt-6" shadow="medium" rounded="medium">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                <FaServer className="text-teal-500" />
+                Node Type Analytics (Relational Indexing)
+              </h2>
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-full">
+                Queried from workflow_nodes table
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              {nodeAnalytics.map((item) => (
+                <div
+                  key={item.type}
+                  className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-center">
+                  <div className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                    {item.type}
+                  </div>
+                  <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400">
+                    {item.count}
+                  </div>
+                  <div className="text-xs text-gray-400 mt-1">
+                    active node{item.count === 1 ? '' : 's'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
 
         {/* Loading State */}
         {(loading || workflowsLoading) && (

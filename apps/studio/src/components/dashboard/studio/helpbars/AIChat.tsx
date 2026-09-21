@@ -17,7 +17,9 @@ import useToast from '@/hooks/useToast';
 import useAPI from '@/hooks/useAPI';
 import { PRESET_PROMPTS } from '@/data/templates';
 import { AIService } from '@/services/ai.service';
-import { TreeArrayHelpers } from '@/utils';
+import { treeToGraph } from '@/utils';
+
+
 
 type StepDiff = {
   totalNew: number;
@@ -234,21 +236,29 @@ const AIChat = () => {
       if (formattedSteps.length > 0) {
         setStatusMessage('Applying node updates to canvas...');
         if (targetMode === 'replace') {
-          dispatch({ type: 'UPDATE_STEP', payload: formattedSteps });
-          toast.success(`✨ Replaced canvas with ${formattedSteps.length}-node workflow!`);
+          const { steps: newSteps, edges: newEdges } = treeToGraph(
+            formattedSteps,
+            [],
+          );
+          dispatch({
+            type: 'UPDATE_GRAPH',
+            payload: { steps: newSteps, edges: newEdges },
+          });
+          toast.success(`✨ Replaced canvas with ${newSteps.length}-node workflow!`);
         } else {
-          let currentSteps = [...steps];
-          for (const stepData of formattedSteps) {
-            if (!stepData.parentId && currentSteps.length > 0) {
-              stepData.parentId = currentSteps[0].id;
-            }
-            currentSteps = TreeArrayHelpers.addNode(currentSteps, stepData);
-          }
-          dispatch({ type: 'UPDATE_STEP', payload: currentSteps });
+          const combinedSteps = [...steps, ...formattedSteps];
+          const { steps: newSteps, edges: newEdges } = treeToGraph(
+            combinedSteps,
+            (workflow as any).edges || [],
+          );
+          dispatch({
+            type: 'UPDATE_GRAPH',
+            payload: { steps: newSteps, edges: newEdges },
+          });
           toast.success(`✨ Appended ${formattedSteps.length} nodes to current workflow!`);
         }
       }
-    } catch (error: any) {
+    } catch {
       toast.error('AI Assistant is offline. Please check the Go API server.');
       setMessages((prev) => [
         ...prev,
