@@ -59,13 +59,6 @@
     --line-height-normal: var(--leading-normal);
     --line-height-loose: var(--leading-loose);
 
-    /* Layout */
-    --breakpoint-sm: var(--breakpoint-sm);
-    --breakpoint-md: var(--breakpoint-md);
-    --breakpoint-lg: var(--breakpoint-lg);
-    --breakpoint-xl: var(--breakpoint-xl);
-    --breakpoint-2xl: var(--breakpoint-2xl);
-
     --max-width-xs: var(--max-w-xs);
     --max-width-sm: var(--max-w-sm);
     --max-width-md: var(--max-w-md);

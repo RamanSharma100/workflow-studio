@@ -5,7 +5,7 @@ import type { FlowAction } from '@/types/flowstate';
 import type { UseAPIReturn } from '@/hooks/useAPI';
 import type { ToastContextProps } from '@/context/contexts';
 
-import { TreeArrayHelpers } from '@/utils/tree.helpers';
+import { TreeArrayHelpers, graphToExecutionSteps } from '@/utils';
 
 export type WorkflowData = {
   id: string;
@@ -51,9 +51,13 @@ export class WorkflowService {
     return await api.post('/workflow', payload);
   };
 
-  static getAll = async (api: UseAPIReturn): Promise<WorkflowData[]> => {
+  static getAll = async (
+    api: UseAPIReturn,
+    nodeType?: string,
+  ): Promise<WorkflowData[]> => {
     try {
-      const result = await api.get('/workflow');
+      const url = nodeType ? `/workflow?nodeType=${encodeURIComponent(nodeType)}` : '/workflow';
+      const result = await api.get(url);
       const workflows = Array.isArray(result) ? result : result?.data || [];
       return workflows;
     } catch (error: any) {
@@ -63,6 +67,18 @@ export class WorkflowService {
       throw error;
     }
   };
+
+  static getNodeAnalytics = async (
+    api: UseAPIReturn,
+  ): Promise<{ type: string; count: number }[]> => {
+    try {
+      const result = await api.get('/workflow/analytics/nodes');
+      return Array.isArray(result) ? result : result?.data || [];
+    } catch (error) {
+      return [];
+    }
+  };
+
 
   static getById = async (
     api: UseAPIReturn,
@@ -144,7 +160,7 @@ export class WorkflowService {
             targetAgentIds = [firstAgent.id || firstAgent.runner_id];
           }
         }
-      } catch (e) {
+      } catch {
         // ignore fallback fetch error
       }
     }
@@ -155,10 +171,21 @@ export class WorkflowService {
       );
     }
 
+    // Topologically sort execution steps from graph edges
+    const orderedSteps = graphToExecutionSteps(
+      workflow.steps,
+      (workflow as any).edges || [],
+    );
+
+    const payloadWorkflow: Workflow = {
+      ...workflow,
+      steps: orderedSteps,
+    };
+
     try {
       const res = await api.post(`/runner/trigger`, {
         session_id: `session_${Date.now()}`,
-        workflow: workflow,
+        workflow: payloadWorkflow,
         agent_ids: targetAgentIds,
       });
 

@@ -78,6 +78,7 @@ const Node = ({ title, domain, id, action, status = 'idle', isRunning }: NodePro
       id: _uidv4(),
       action: action as any,
       domain: domain as any,
+      app: appValue,
       config: {},
       browser: domain === 'web' ? { name: 'chrome' } : undefined,
       onFail: 'stop',
@@ -90,14 +91,6 @@ const Node = ({ title, domain, id, action, status = 'idle', isRunning }: NodePro
       children: [],
       parentId: id || undefined,
     };
-
-    if (domain === 'web') {
-      stepData.app = 'web';
-    } else if (domain === 'os') {
-      stepData.app = 'os';
-    } else if (domain === 'terminal') {
-      stepData.app = 'none';
-    }
 
     try {
       const step: WorkflowStep = WorkflowStepSchema.parse(stepData);

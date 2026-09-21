@@ -141,6 +141,20 @@ export type WorkflowStep = z.infer<typeof WorkflowStepSchema> & {
   children?: WorkflowStep[];
 };
 
+export const FlowEdgeSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
+  sourceHandle: z.string().nullable().optional(),
+  targetHandle: z.string().nullable().optional(),
+  type: z.string().optional(),
+  animated: z.boolean().optional(),
+  label: z.string().optional(),
+  data: z.record(z.unknown()).optional(),
+});
+
+export type FlowEdge = z.infer<typeof FlowEdgeSchema>;
+
 export const WorkflowSchema = z
   .object({
     id: z.string().uuid().describe('Unique identifier for the workflow'),
@@ -158,6 +172,11 @@ export const WorkflowSchema = z
       .array(WorkflowStepSchema)
       .min(1)
       .describe('Ordered list of steps to execute'),
+    edges: z
+      .array(FlowEdgeSchema)
+      .default([])
+      .optional()
+      .describe('Explicit connections between steps in the workflow graph'),
     settings: z
       .object({
         execution: z
@@ -198,3 +217,4 @@ export const WorkflowSchema = z
   .strict();
 
 export type Workflow = z.infer<typeof WorkflowSchema>;
+

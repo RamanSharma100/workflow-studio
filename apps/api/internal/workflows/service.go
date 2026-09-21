@@ -33,34 +33,48 @@ func CreateWorkflow(
 func ListWorkflows(
 	ctx context.Context,
 	userID string,
+	nodeType string,
 ) ([]Workflow, error) {
 
-	cacheKey := workflowListCacheKey(userID)
+	if nodeType == "" {
+		cacheKey := workflowListCacheKey(userID)
 
-	if cached, found := getCache(cacheKey); found {
+		if cached, found := getCache(cacheKey); found {
 
-		var workflows []Workflow
+			var workflows []Workflow
 
-		if err := json.Unmarshal(cached, &workflows); err == nil {
-			return workflows, nil
+			if err := json.Unmarshal(cached, &workflows); err == nil {
+				return workflows, nil
+			}
 		}
 	}
 
 	workflows, err := ListWorkflowQuery(
 		ctx,
 		userID,
+		nodeType,
 	)
 
 	if err != nil {
 		return nil, err
 	}
 
-	data, _ := json.Marshal(workflows)
-
-	setCache(cacheKey, data)
+	if nodeType == "" {
+		cacheKey := workflowListCacheKey(userID)
+		data, _ := json.Marshal(workflows)
+		setCache(cacheKey, data)
+	}
 
 	return workflows, nil
 }
+
+func GetNodeAnalytics(
+	ctx context.Context,
+	userID string,
+) ([]NodeAnalyticsItem, error) {
+	return GetNodeAnalyticsQuery(ctx, userID)
+}
+
 
 func GetWorkflow(
 	ctx context.Context,

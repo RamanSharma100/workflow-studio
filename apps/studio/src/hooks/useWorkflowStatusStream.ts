@@ -96,7 +96,7 @@ const useWorkflowStatusStream = (
             payload: data.screenshot,
           });
         }
-      } catch (e) {
+      } catch {
         return;
       }
     };

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Card, Button } from '@/shared';
-import { FaMoon, FaSun, FaDownload, FaDatabase, FaSlidersH, FaBug } from 'react-icons/fa';
+import { FaMoon, FaSun, FaDownload, FaDatabase, FaSlidersH } from 'react-icons/fa';
 import useToast from '@/hooks/useToast';
 
 const SettingsPage = () => {
