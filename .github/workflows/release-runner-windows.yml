@@ -51,14 +51,17 @@ jobs:
       - name: Build Windows .exe installer
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path dist/installers | Out-Null
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { $iscc = "iscc" }
-          & $iscc "/DBinaryPath=..\..\target\release\workflow-runner.exe" apps/runner/packaging/windows/workflow-runner.iss
+          $outDir = (Resolve-Path "dist/installers").Path
+          & $iscc "/O$outDir" "/DBinaryPath=..\..\target\release\workflow-runner.exe" apps/runner/packaging/windows/workflow-runner.iss
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           path: dist/installers/workflow-runner-windows-x64-setup.exe
+          if-no-files-found: error
 
   publish-windows:
     if: startsWith(github.ref, 'refs/tags/runner-v') || github.event_name == 'workflow_dispatch'
