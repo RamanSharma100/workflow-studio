@@ -2,6 +2,9 @@ name: Release Workflow Runner Installers
 
 on:
   push:
+    branches:
+      - main
+      - feat/react-flow-integration
     tags:
       - "runner-v*"
   workflow_dispatch:
@@ -48,9 +51,9 @@ jobs:
       - name: Build Windows .exe installer
         shell: pwsh
         run: |
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            "/DBinaryPath=..\..\target\release\workflow-runner.exe" `
-            apps/runner/packaging/windows/workflow-runner.iss
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "iscc" }
+          & $iscc "/DBinaryPath=..\..\target\release\workflow-runner.exe" apps/runner/packaging/windows/workflow-runner.iss
 
       - uses: actions/upload-artifact@v4
         with:
@@ -67,7 +70,7 @@ jobs:
       - name: Install system dependencies for runner & cargo-deb
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libssl-dev libxcb1-dev libxdo-dev libdbus-1-dev
+          sudo apt-get install -y pkg-config libssl-dev libxcb1-dev libxdo-dev libx11-dev libxtst-dev libxrandr-dev libwayland-dev libdbus-1-dev
           cargo install cargo-deb --locked
 
       - name: Build .deb package
@@ -117,6 +120,7 @@ jobs:
           path: dist/installers/workflow-runner-macos-${{ matrix.arch }}.pkg
 
   publish-release:
+    if: startsWith(github.ref, 'refs/tags/runner-v') || github.event_name == 'workflow_dispatch'
     needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     steps:
