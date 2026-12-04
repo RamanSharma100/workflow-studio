@@ -55,12 +55,10 @@ export const RunnerDownloadPanel = ({
       windows:
         (import.meta.env.VITE_APP_RUNNER_WIN_URL as string | undefined)?.trim() ||
         `${base}/workflow-runner-windows-x64-setup.exe`,
-      macosArm:
+      macos:
+        (import.meta.env.VITE_APP_RUNNER_MAC_URL as string | undefined)?.trim() ||
         (import.meta.env.VITE_APP_RUNNER_MAC_ARM_URL as string | undefined)?.trim() ||
-        `${base}/workflow-runner-macos-arm64.pkg`,
-      macosIntel:
-        (import.meta.env.VITE_APP_RUNNER_MAC_INTEL_URL as string | undefined)?.trim() ||
-        `${base}/workflow-runner-macos-x64.pkg`,
+        `${base}/workflow-runner-macos.pkg`,
       linuxDeb:
         (import.meta.env.VITE_APP_RUNNER_DEB_URL as string | undefined)?.trim() ||
         `${base}/workflow-runner-linux-amd64.deb`,
@@ -150,33 +148,23 @@ export const RunnerDownloadPanel = ({
         )}
 
         {selectedOS === 'macos' && (
-          <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="font-bold text-gray-900 dark:text-white">
-                Workflow Runner for macOS
+                Workflow Runner for macOS (Universal)
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Installs <code className="font-mono">workflow-runner</code> and registers a user LaunchAgent. Choose your Mac processor:
+                Universal <code className="font-mono">.pkg</code> installer for Apple Silicon (M1–M4) &amp; Intel Macs. Installs <code className="font-mono">workflow-runner</code> and registers a LaunchAgent.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <a
-                href={urls.macosArm}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors shadow-sm">
-                <FaDownload />
-                Apple Silicon (M1–M4) .pkg
-              </a>
-              <a
-                href={urls.macosIntel}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-white font-bold text-sm transition-colors">
-                <FaDownload />
-                Intel (x64) .pkg
-              </a>
-            </div>
+            <a
+              href={urls.macos}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm whitespace-nowrap transition-colors shadow-sm">
+              <FaDownload />
+              Download .pkg
+            </a>
           </div>
         )}
 

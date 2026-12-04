@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import { Button, Input } from '@/shared';
+import AuthShell from './AuthShell';
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -49,10 +50,9 @@ const Login = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 px-4">
-      <h1 className="text-2xl font-bold mb-6">Welcome Back!</h1>
+    <AuthShell title="Welcome Back!">
       <form
-        className="bg-white p-8 rounded shadow-md w-full max-w-sm flex flex-col gap-4"
+        className="flex flex-col gap-4"
         onSubmit={handleSubmit(onSubmit)}>
         <Input
           label="Email"
@@ -67,7 +67,7 @@ const Login = () => {
           error={errors.password?.message}
         />
         <div className="text-right text-sm">
-          <Link to="/forgot-password" className="text-blue-600 hover:underline">
+          <Link to="/forgot-password" className="text-primary hover:underline">
             Forgot Password?
           </Link>
         </div>
@@ -79,14 +79,14 @@ const Login = () => {
           disabled={isSubmitting}>
           {isSubmitting ? 'Logging in...' : 'Login'}
         </Button>
-        <div className="text-center text-sm mt-2">
-          Don't have an account?{' '}
-          <Link to="/signup" className="text-blue-600 hover:underline">
+        <div className="text-center text-sm text-text-muted mt-2">
+          Don&apos;t have an account?{' '}
+          <Link to="/signup" className="text-primary hover:underline">
             Sign up
           </Link>
         </div>
       </form>
-    </div>
+    </AuthShell>
   );
 };
 

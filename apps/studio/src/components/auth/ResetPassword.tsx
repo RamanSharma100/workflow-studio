@@ -8,6 +8,7 @@ import { MdLockReset } from 'react-icons/md';
 import { Button, Input } from '@/shared';
 import { PASSWORD_REGEX } from '@/lib/constants';
 import { useLocation } from 'react-router-dom';
+import AuthShell from './AuthShell';
 
 const resetPasswordSchema = z
   .object({
@@ -68,45 +69,44 @@ const ResetPassword = () => {
 
   if (errorHash) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 px-4">
-        <div className="bg-white p-8 rounded shadow-md w-full max-w-sm text-center">
-          <div className="flex items-center justify-center mb-4 rounded-full shadow-md w-16 h-16 mx-auto bg-red-100">
+      <AuthShell centered>
+        <div>
+          <div className="flex items-center justify-center mb-4 rounded-full shadow-md w-16 h-16 mx-auto bg-red-100 dark:bg-red-950/50">
             <MdLockReset className="text-red-500 w-12 h-12" />
           </div>
-          <h2 className="text-lg font-semibold mb-4">Error</h2>
-          <p className="text-sm text-gray-600">
+          <h2 className="text-lg font-semibold mb-4 text-text">Error</h2>
+          <p className="text-sm text-text-muted">
             {errorDescriptionHash || 'An error occurred. Please try again.'}
           </p>
-          <div className="text-sm text-gray-600 mt-10">
+          <div className="text-sm text-text-muted mt-10">
             <Button href="/forgot-password">Forgot Password?</Button>
           </div>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 px-4">
-      <h1 className="text-2xl font-bold mb-6">Reset Password</h1>
+    <AuthShell title="Reset Password" centered={passwordResetSuccess}>
       {passwordResetSuccess ? (
-        <div className="bg-white p-8 rounded shadow-md w-full max-w-sm text-center">
-          <div className="flex items-center justify-center mb-4 rounded-full shadow-md w-16 h-16 mx-auto bg-green-100">
+        <div>
+          <div className="flex items-center justify-center mb-4 rounded-full shadow-md w-16 h-16 mx-auto bg-green-100 dark:bg-green-950/50">
             <MdLockReset className="text-green-500 w-12 h-12" />
           </div>
-          <h2 className="text-lg font-semibold mb-4">
+          <h2 className="text-lg font-semibold mb-4 text-text">
             Password Reset Successful
           </h2>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-text-muted">
             Your password has been reset successfully. You can now log in with
             your new password.
           </p>
-          <div className="text-sm text-gray-600 mt-10">
+          <div className="text-sm text-text-muted mt-10">
             <Button href="/login">Login</Button>
           </div>
         </div>
       ) : (
         <form
-          className="bg-white p-8 rounded shadow-md w-full max-w-sm flex flex-col gap-4"
+          className="flex flex-col gap-4"
           onSubmit={handleSubmit(onSubmit)}>
           <Input
             label="New Password"
@@ -132,7 +132,7 @@ const ResetPassword = () => {
           </Button>
         </form>
       )}
-    </div>
+    </AuthShell>
   );
 };
 
