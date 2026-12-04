@@ -6,6 +6,7 @@ import useToast from '@/hooks/useToast';
 import { useState } from 'react';
 import { BsEnvelopeCheck } from 'react-icons/bs';
 import { Button, Input } from '@/shared';
+import AuthShell from './AuthShell';
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -41,24 +42,23 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 px-4">
-      <h1 className="text-2xl font-bold mb-6">Forgot Password</h1>
+    <AuthShell title="Forgot Password" centered={passwordSent}>
       {passwordSent ? (
-        <div className="bg-white p-8 rounded shadow-md w-full max-w-sm text-center">
-          <div className="flex items-center justify-center mb-4 rounded-full shadow-md w-16 h-16 mx-auto bg-green-100">
+        <div>
+          <div className="flex items-center justify-center mb-4 rounded-full shadow-md w-16 h-16 mx-auto bg-green-100 dark:bg-green-950/50">
             <BsEnvelopeCheck className="text-green-500 w-12 h-12" />
           </div>
-          <h2 className="text-lg font-semibold mb-4">Check your email</h2>
-          <p className="text-sm text-gray-600">
+          <h2 className="text-lg font-semibold mb-4 text-text">Check your email</h2>
+          <p className="text-sm text-text-muted">
             We have sent a password reset email to you.
           </p>
-          <div className="text-sm text-gray-600 mt-10">
+          <div className="text-sm text-text-muted mt-10">
             <Button href="/login">Login</Button>
           </div>
         </div>
       ) : (
         <form
-          className="bg-white p-8 rounded shadow-md w-full max-w-sm flex flex-col gap-4"
+          className="flex flex-col gap-4"
           onSubmit={handleSubmit(onSubmit)}>
           <Input
             label="Email"
@@ -76,7 +76,7 @@ const ForgotPassword = () => {
           </Button>
         </form>
       )}
-    </div>
+    </AuthShell>
   );
 };
 

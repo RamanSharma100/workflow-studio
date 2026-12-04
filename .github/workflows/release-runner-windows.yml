@@ -1,0 +1,82 @@
+name: Release Runner (Windows)
+
+on:
+  push:
+    branches:
+      - main
+      - feat/react-flow-integration
+    tags:
+      - "runner-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g. runner-v0.1.0)"
+        required: true
+        default: "runner-v0.1.0"
+      api_url:
+        description: "Production API URL baked into the runner (falls back to vars.PROD_API_URL)"
+        required: false
+        default: ""
+      studio_url:
+        description: "Production Studio URL baked into the runner (falls back to vars.PROD_STUDIO_URL)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build runner binary
+        working-directory: apps/runner
+        shell: pwsh
+        env:
+          WORKFLOW_DEFAULT_API_URL: ${{ github.event.inputs.api_url || vars.PROD_API_URL || 'http://localhost:4000' }}
+          WORKFLOW_DEFAULT_STUDIO_URL: ${{ github.event.inputs.studio_url || vars.PROD_STUDIO_URL || 'http://localhost:5173' }}
+        run: cargo build --release
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y
+
+      - name: Build Windows .exe installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "iscc" }
+          & $iscc "/DBinaryPath=..\..\target\release\workflow-runner.exe" apps/runner/packaging/windows/workflow-runner.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/installers/workflow-runner-windows-x64-setup.exe
+
+  publish-windows:
+    if: startsWith(github.ref, 'refs/tags/runner-v') || github.event_name == 'workflow_dispatch'
+    needs: [build-windows]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: runner-release-${{ github.event.inputs.tag || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: release-assets
+
+      - name: Publish Windows installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: "Workflow Runner ${{ github.event.inputs.tag || github.ref_name }}"
+          generate_release_notes: true
+          files: release-assets/workflow-runner-windows-x64-setup.exe

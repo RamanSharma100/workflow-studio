@@ -6,6 +6,7 @@ import useAuth from '@/hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import { Button, Input } from '@/shared';
 import { PASSWORD_REGEX } from '@/lib/constants';
+import AuthShell from './AuthShell';
 
 const signupSchema = z
   .object({
@@ -67,10 +68,9 @@ const Signup = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 px-4">
-      <h1 className="text-2xl font-bold mb-6">Create an Account</h1>
+    <AuthShell title="Create an Account">
       <form
-        className="bg-white p-8 rounded shadow-md w-full max-w-sm flex flex-col gap-4"
+        className="flex flex-col gap-4"
         onSubmit={handleSubmit(onSubmit)}>
         <Input
           label="Email"
@@ -98,14 +98,14 @@ const Signup = () => {
           className="rounded disabled:opacity-50">
           {isSubmitting ? 'Signing up...' : 'Sign Up'}
         </Button>
-        <div className="text-center text-sm mt-2">
+        <div className="text-center text-sm text-text-muted mt-2">
           Already have an account?{' '}
-          <Link to="/login" className="text-blue-600 hover:underline">
+          <Link to="/login" className="text-primary hover:underline">
             Login
           </Link>
         </div>
       </form>
-    </div>
+    </AuthShell>
   );
 };
 
