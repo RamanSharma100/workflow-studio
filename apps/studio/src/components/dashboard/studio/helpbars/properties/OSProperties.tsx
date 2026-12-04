@@ -30,7 +30,9 @@ const OSDomainProperties = ({ step, onUpdate }: OSDomainPropertiesProps) => {
                 try {
                   const p = JSON.parse(value);
                   if (Array.isArray(p)) onUpdate('config.args', p);
-                } catch (e) {}
+                } catch {
+                  // ignore incomplete JSON while typing
+                }
               }}
               placeholder='["--flag", "value"]'
           />
@@ -66,7 +68,9 @@ const OSDomainProperties = ({ step, onUpdate }: OSDomainPropertiesProps) => {
                 try {
                   const p = JSON.parse(value);
                   if (Array.isArray(p)) onUpdate('config.args', p);
-                } catch (e) {}
+                } catch {
+                  // ignore incomplete JSON while typing
+                }
               }}
               placeholder='["--verbose"]'
           />
@@ -86,7 +90,9 @@ const OSDomainProperties = ({ step, onUpdate }: OSDomainPropertiesProps) => {
               try {
                 const p = JSON.parse(value);
                 if (Array.isArray(p)) onUpdate('config.keys', p);
-              } catch (e) {}
+              } catch {
+                // ignore incomplete JSON while typing
+              }
             }
           }}
           placeholder={action === 'type' ? 'Enter text...' : '["control", "c"]'}

@@ -28,7 +28,7 @@ const OAuthPage = () => {
   useDocumentTitle('Agent OAuth Authorization', 'Authorize and register local runner execution agents.');
   const { isAuthenticated, isLoading, session } = useAuth();
   const [searchParams] = useSearchParams();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<RunnerConfirmResponse | null>(null);
   const { success: successMessage, error } = useToast();
@@ -74,11 +74,12 @@ const OAuthPage = () => {
 
   useEffect(() => {
     if (!isAuthenticated && !isLoading) {
-      navigate(`/login?redirect=${encodeURIComponent(pathname)}`, {
+      const target = `${pathname}${search}`;
+      navigate(`/login?redirect=${encodeURIComponent(target)}`, {
         replace: true,
       });
     }
-  }, [isAuthenticated, isLoading, navigate, pathname]);
+  }, [isAuthenticated, isLoading, navigate, pathname, search]);
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-[#050505] p-6 relative overflow-hidden">

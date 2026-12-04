@@ -2,9 +2,11 @@ import clsx from 'clsx';
 import { useMemo, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormProvider, useForm } from 'react-hook-form';
+import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import {
   FaCheckCircle as FaCircleCheck,
+  FaDownload,
   FaPlus,
   FaServer,
   FaSpinner,
@@ -13,7 +15,8 @@ import {
 
 import useAPI from '@/hooks/useAPI';
 import useToast from '@/hooks/useToast';
-import { Button, Card, Field } from '@/shared';
+import { Button, Card, Field, Modal } from '@/shared';
+import { RunnerDownloadPanel } from '@/components/dashboard/RunnerDownloadPanel';
 import { AgentService } from '@/services/agent.service';
 import type { AgentDTO, agentFormSchema } from './schema';
 
@@ -41,11 +44,31 @@ const Agents = () => {
     mode: 'onSubmit',
   });
 
-  const [activeTab, setActiveTab] = useState<'agents' | 'runners'>('agents');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'runners' ? 'runners' : 'agents';
+  const [activeTab, setActiveTab] = useState<'agents' | 'runners'>(initialTab);
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
 
-  const { data: runners = [], isLoading: runnersLoading } = useQuery<any[]>({
+  const handleTabChange = (tab: 'agents' | 'runners') => {
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'runners') {
+      next.set('tab', 'runners');
+    } else {
+      next.delete('tab');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const {
+    data: runners = [],
+    isLoading: runnersLoading,
+    isRefetching: runnersRefetching,
+    refetch: refetchRunners,
+  } = useQuery<any[]>({
     queryKey: ['runner-list'],
     queryFn: () => AgentService.getRunners(api),
+    refetchInterval: activeTab === 'runners' || downloadModalOpen ? 5000 : false,
   });
 
   const runnerId = form.watch('runnerId');
@@ -189,29 +212,41 @@ const Agents = () => {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-gray-200 dark:border-gray-800 gap-4 mb-4">
-          <button
-            onClick={() => setActiveTab('agents')}
-            className={clsx(
-              'px-4 py-2.5 text-sm font-bold border-b-2 transition-colors -mb-[2px]',
-              activeTab === 'agents'
-                ? 'border-violet-600 text-violet-600 dark:text-violet-400 font-extrabold'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
-            )}
-          >
-            Agent Management
-          </button>
-          <button
-            onClick={() => setActiveTab('runners')}
-            className={clsx(
-              'px-4 py-2.5 text-sm font-bold border-b-2 transition-colors -mb-[2px]',
-              activeTab === 'runners'
-                ? 'border-violet-600 text-violet-600 dark:text-violet-400 font-extrabold'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
-            )}
-          >
-            Runner Devices
-          </button>
+        <div className="flex flex-wrap items-center justify-between border-b border-gray-200 dark:border-gray-800 gap-4 mb-4">
+          <div className="flex gap-4">
+            <button
+              onClick={() => handleTabChange('agents')}
+              className={clsx(
+                'px-4 py-2.5 text-sm font-bold border-b-2 transition-colors -mb-[2px]',
+                activeTab === 'agents'
+                  ? 'border-violet-600 text-violet-600 dark:text-violet-400 font-extrabold'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
+              )}
+            >
+              Agent Management
+            </button>
+            <button
+              onClick={() => handleTabChange('runners')}
+              className={clsx(
+                'px-4 py-2.5 text-sm font-bold border-b-2 transition-colors -mb-[2px]',
+                activeTab === 'runners'
+                  ? 'border-violet-600 text-violet-600 dark:text-violet-400 font-extrabold'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
+              )}
+            >
+              Runner Devices
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setDownloadModalOpen(true)}
+            className="mb-2 flex items-center gap-2">
+            <FaDownload className="text-violet-500" />
+            Download Runner Agent
+          </Button>
         </div>
 
         {activeTab === 'agents' && (
@@ -462,14 +497,25 @@ const Agents = () => {
                 <FaSpinner className="animate-spin inline mr-2 text-xl" /> Loading runner devices...
               </div>
             ) : runners.length === 0 ? (
-              <Card className="p-8 text-center col-span-full border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40">
-                <FaServer className="mx-auto text-4xl text-gray-400 mb-4" />
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                  No runner devices registered
-                </h3>
-                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                  Run the background agent command inside the project runner folder to register and connect your first device.
-                </p>
+              <Card className="p-8 col-span-full border border-dashed border-gray-300 dark:border-gray-700" shadow="medium" rounded="xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-11 h-11 rounded-2xl bg-violet-500/10 text-violet-500 flex items-center justify-center shrink-0">
+                    <FaServer className="text-xl" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                      Connect your first runner device
+                    </h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Download and install the Workflow Runner Agent on Windows, macOS, or Linux, then approve it in your browser.
+                    </p>
+                  </div>
+                </div>
+                <RunnerDownloadPanel
+                  onRefresh={() => refetchRunners()}
+                  isRefreshing={runnersRefetching}
+                  runnerCount={runners.length}
+                />
               </Card>
             ) : (
               runners.map((r) => {
@@ -553,6 +599,19 @@ const Agents = () => {
           </p>
         </Card>
       </div>
+
+      <Modal
+        isOpen={downloadModalOpen}
+        onClose={() => setDownloadModalOpen(false)}
+        title="Download Workflow Runner Agent"
+        className="!max-w-2xl">
+        <RunnerDownloadPanel
+          compact
+          onRefresh={() => refetchRunners()}
+          isRefreshing={runnersRefetching}
+          runnerCount={runners.length}
+        />
+      </Modal>
     </div>
   );
 };

@@ -3,7 +3,10 @@ import type { RefObject } from 'react';
 export class DragandDropService {
   constructor(private elementRef: RefObject<any>) {}
 
-  handleDragOver = (event: React.DragEvent<any>, cb?: Function) => {
+  handleDragOver = (
+    event: React.DragEvent<any>,
+    cb?: (event: React.DragEvent<any>) => void,
+  ) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     if (this.elementRef?.current) {
@@ -19,7 +22,10 @@ export class DragandDropService {
     }
   };
 
-  handleDragLeave = (event: React.DragEvent<any>, cb?: Function) => {
+  handleDragLeave = (
+    event: React.DragEvent<any>,
+    cb?: (event: React.DragEvent<any>) => void,
+  ) => {
     if (this.elementRef?.current) {
       this.elementRef.current.classList.remove(
         'border-dashed',

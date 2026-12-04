@@ -70,7 +70,7 @@ export const useWebRTCControl = ({ agentId, isInteractive = true, apiUrl = 'http
           to: agentId,
           type: 'stop_stream',
         }));
-      } catch (e) {
+      } catch {
         // ignore
       }
       wsRef.current.close();
@@ -216,14 +216,14 @@ export const useWebRTCControl = ({ agentId, isInteractive = true, apiUrl = 'http
             if (msg.sdp && pcRef.current) {
               try {
                 await pcRef.current.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: msg.sdp }));
-              } catch (e) {
+              } catch {
                 // ignore
               }
             }
           } else if (msg.type === 'candidate' && msg.candidate && pcRef.current) {
             try {
               await pcRef.current.addIceCandidate(new RTCIceCandidate(msg.candidate));
-            } catch (e) {
+            } catch {
               // ignore
             }
           }

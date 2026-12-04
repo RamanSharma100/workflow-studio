@@ -23,7 +23,7 @@ const CreateNew = () => {
 
   const createMutation = useMutation({
     mutationFn: async (data: CreateWorkflowData) => {
-      // @ts-ignore
+      // @ts-expect-error - CreateWorkflowData omits server-generated id and userId
       return await WorkflowService.new(api, data);
     },
     onSuccess: () => {
@@ -69,7 +69,6 @@ const CreateNew = () => {
             defaultValues={{
               name: '',
               description: '',
-              // @ts-ignore
               type: '',
             }}>
             {() => (

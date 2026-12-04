@@ -183,7 +183,7 @@ const getSplicedEdges = (
   newStepId: string,
   connectParentId?: string | null,
 ): FlowEdge[] => {
-  let updatedEdges = [...currentEdges];
+  const updatedEdges = [...currentEdges];
 
   const startNode = currentSteps.find((s) => s.title === 'Start');
   const endNode = currentSteps.find((s) => s.title === 'End');
@@ -638,7 +638,9 @@ const CanvasInner = () => {
           action = parsed.action;
           domain = parsed.domain;
           title = parsed.title;
-        } catch {}
+        } catch {
+          // ignore malformed drag payload
+        }
       }
 
       // 2. Fallback to text/plain

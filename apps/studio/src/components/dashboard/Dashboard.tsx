@@ -222,8 +222,17 @@ const Dashboard = () => {
                 {runnersLoading ? (
                   <div className="text-center py-6 text-gray-400">Loading runner devices...</div>
                 ) : runners.length === 0 ? (
-                  <div className="text-xs text-orange-500 font-semibold bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/60 p-4 rounded-xl">
-                    No runner devices connected yet. Start a runner on your device first.
+                  <div className="space-y-3 bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/60 p-4 rounded-xl">
+                    <div className="text-xs text-orange-600 dark:text-orange-400 font-semibold">
+                      No runner devices connected yet. Download and install the runner agent on your machine to execute workflows.
+                    </div>
+                    <Button
+                      href="/dashboard/studio/agents?tab=runners"
+                      variant="primary"
+                      size="sm"
+                      className="inline-flex items-center gap-2">
+                      Download &amp; Connect Runner
+                    </Button>
                   </div>
                 ) : (
                   runners.map((r) => (
