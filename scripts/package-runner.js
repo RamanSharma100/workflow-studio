@@ -65,7 +65,15 @@ const cargoCmd = target
   : `cargo build --release`;
 
 try {
-  execSync(cargoCmd, { cwd: runnerDir, stdio: 'inherit' });
+  execSync(cargoCmd, {
+    cwd: runnerDir,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      WORKFLOW_DEFAULT_API_URL: apiUrl,
+      WORKFLOW_DEFAULT_STUDIO_URL: studioUrl,
+    },
+  });
 } catch (err) {
   console.error('❌ Cargo build failed:', err.message);
   process.exit(1);

@@ -98,7 +98,9 @@ const WebDomainProperties = ({ step, onUpdate, variables = [] }: WebDomainProper
             try {
               const p = JSON.parse(String(value));
               if (Array.isArray(p)) onUpdate('config.keys', p);
-            } catch (e) {}
+            } catch {
+              // ignore incomplete JSON while typing
+            }
           }}
           placeholder='["control", "a"] or ["enter"]'
         />
@@ -122,7 +124,9 @@ const WebDomainProperties = ({ step, onUpdate, variables = [] }: WebDomainProper
               try {
                 const p = JSON.parse(String(value));
                 if (Array.isArray(p)) onUpdate('config.args', p);
-              } catch (e) {}
+              } catch {
+              // ignore incomplete JSON while typing
+            }
             }}
             placeholder="[1, 2, 3]"
           />

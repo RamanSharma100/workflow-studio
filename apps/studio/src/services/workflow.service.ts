@@ -74,7 +74,7 @@ export class WorkflowService {
     try {
       const result = await api.get('/workflow/analytics/nodes');
       return Array.isArray(result) ? result : result?.data || [];
-    } catch (error) {
+    } catch {
       return [];
     }
   };

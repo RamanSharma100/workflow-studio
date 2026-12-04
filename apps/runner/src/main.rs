@@ -18,10 +18,26 @@ mod security;
 mod traits;
 mod executors;
 
+fn default_api_url() -> String {
+    option_env!("WORKFLOW_DEFAULT_API_URL")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("http://localhost:4000")
+        .to_string()
+}
+
+fn default_studio_url() -> String {
+    option_env!("WORKFLOW_DEFAULT_STUDIO_URL")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("http://localhost:5173")
+        .to_string()
+}
+
 #[derive(Parser, Debug, Clone)]
 #[command(name = "workflow-runner", about = "Workflow Studio Cross-Platform Automation Runner Agent")]
 pub struct Args {
-    #[arg(long, default_value = "http://localhost:4000")]
+    #[arg(long, default_value_t = default_api_url())]
     pub api_url: String,
 
     #[arg(long)]
@@ -274,7 +290,8 @@ async fn connect_to_sse(
                             "⚠️ Unauthorized, fetching new token..."
                         );
 
-                        let effective_studio_url = args.studio_url.as_deref().unwrap_or("http://localhost:5173");
+                        let default_studio = default_studio_url();
+                        let effective_studio_url = args.studio_url.as_deref().unwrap_or(&default_studio);
                         match Box::pin(fetch_from_api(
                             &args.api_url,
                             effective_studio_url,
@@ -361,9 +378,15 @@ async fn main() {
 
     let mut args = Args::parse();
 
+    let default_api = default_api_url();
+    let default_studio = default_studio_url();
+
     // 2. Resolve environment variables if CLI flags were not explicitly overridden
-    if let Ok(env_api) = std::env::var("WORKFLOW_API_URL").or_else(|_| std::env::var("API_URL")) {
-        if !env_api.trim().is_empty() && args.api_url == "http://localhost:4000" {
+    if let Ok(env_api) = std::env::var("WORKFLOW_API_URL")
+        .or_else(|_| std::env::var("API_URL"))
+        .or_else(|_| std::env::var("API_BASE_URL"))
+    {
+        if !env_api.trim().is_empty() && args.api_url == default_api {
             args.api_url = env_api.trim().to_string();
         }
     }
@@ -376,7 +399,10 @@ async fn main() {
         }
     }
 
-    let effective_studio_url = args.studio_url.clone().unwrap_or_else(|| "http://localhost:5173".to_string());
+    let effective_studio_url = args.studio_url.clone().unwrap_or_else(|| default_studio.clone());
+    if args.studio_url.is_none() {
+        args.studio_url = Some(effective_studio_url.clone());
+    }
 
     println!("==================================================");
     println!("🚀 Workflow Runner Agent");

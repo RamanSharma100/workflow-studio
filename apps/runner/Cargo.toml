@@ -2,6 +2,18 @@
 name = "workflow-runner"
 version = "0.1.0"
 edition = "2021"
+description = "Workflow Studio Cross-Platform Automation Runner Agent"
+license = "MIT"
+
+[package.metadata.deb]
+maintainer = "Workflow Studio"
+section = "utils"
+priority = "optional"
+depends = "$auto"
+assets = [
+    ["target/release/workflow-runner", "usr/bin/", "755"],
+    ["packaging/linux/workflow-runner.service", "usr/lib/systemd/user/workflow-runner.service", "644"],
+]
 
 [dependencies]
 rand = "0.8"
