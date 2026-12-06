@@ -58,7 +58,13 @@ const Toolbar = ({ onOpenProperties }: ToolbarProps) => {
       queryClient.invalidateQueries({ queryKey: ['workflow', workflow.id] });
     },
     onError: (error: any) => {
-      toast.error(`Failed to save workflow: ${error.message || 'Unknown error'}`);
+      const serverMsg =
+        typeof error?.response?.data === 'string'
+          ? error.response.data.trim()
+          : error?.response?.data?.message || error?.response?.data?.error;
+      toast.error(
+        `Failed to save workflow: ${serverMsg || error.message || 'Unknown error'}`,
+      );
     },
   });
 

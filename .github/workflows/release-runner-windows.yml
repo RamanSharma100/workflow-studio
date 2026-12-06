@@ -44,21 +44,41 @@ jobs:
           WORKFLOW_DEFAULT_STUDIO_URL: ${{ github.event.inputs.studio_url || vars.PROD_STUDIO_URL || 'https://studio-workflow-wine.vercel.app' }}
         run: cargo build --release
 
-      - name: Check Windows code-signing secret
+      - name: Check Windows code-signing configuration
         id: signing
         shell: pwsh
         env:
-          HAS_CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+          HAS_AZURE: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' && (vars.AZURE_SIGNING_ENDPOINT != '' || secrets.AZURE_SIGNING_ENDPOINT != '') && (vars.AZURE_SIGNING_ACCOUNT != '' || secrets.AZURE_SIGNING_ACCOUNT != '') && (vars.AZURE_SIGNING_PROFILE != '' || secrets.AZURE_SIGNING_PROFILE != '') }}
+          HAS_PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
         run: |
-          if ($env:HAS_CERT -eq 'true') {
-            Add-Content -Path $env:GITHUB_OUTPUT -Value "has_cert=true"
+          if ($env:HAS_AZURE -eq 'true') {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=azure"
+          } elseif ($env:HAS_PFX -eq 'true') {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=pfx"
           } else {
-            Add-Content -Path $env:GITHUB_OUTPUT -Value "has_cert=false"
-            Write-Warning "WINDOWS_CERT_PFX_BASE64 secret is not set; Windows .exe will be unsigned and may be blocked by SmartScreen / Smart App Control."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=none"
+            Write-Warning "No Windows signing credentials configured (Azure Artifact Signing or WINDOWS_CERT_PFX_BASE64); .exe will be unsigned."
           }
 
-      - name: Sign runner binary (if Windows code-signing secret configured)
-        if: steps.signing.outputs.has_cert == 'true'
+      - name: Sign runner binary with Azure Artifact Signing
+        if: steps.signing.outputs.mode == 'azure'
+        uses: azure/artifact-signing-action@v2
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE || secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\apps\runner\target\release
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Sign runner binary with PFX certificate
+        if: steps.signing.outputs.mode == 'pfx'
         env:
           WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
@@ -88,8 +108,25 @@ jobs:
           $outDir = (Resolve-Path "dist/installers").Path
           & $iscc "/O$outDir" "/DBinaryPath=..\..\target\release\workflow-runner.exe" apps/runner/packaging/windows/workflow-runner.iss
 
-      - name: Sign Windows installer (if Windows code-signing secret configured)
-        if: steps.signing.outputs.has_cert == 'true'
+      - name: Sign Windows installer with Azure Artifact Signing
+        if: steps.signing.outputs.mode == 'azure'
+        uses: azure/artifact-signing-action@v2
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE || secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\installers
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Sign Windows installer with PFX certificate
+        if: steps.signing.outputs.mode == 'pfx'
         env:
           WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
