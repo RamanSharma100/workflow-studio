@@ -16,8 +16,8 @@ type parsedNode struct {
 	ID       string
 	Type     string
 	Name     string
-	Config   []byte
-	Position []byte
+	Config   string
+	Position *string
 }
 
 type parsedEdge struct {
@@ -66,6 +66,21 @@ func parseNodesAndEdges(workflowID string, data []interface{}) ([]parsedNode, []
 	var nodes []parsedNode
 	var edges []parsedEdge
 	validNodeIDs := make(map[string]bool)
+	idMap := make(map[string]string)
+	seenEdgeIDs := make(map[string]bool)
+
+	mapNodeID := func(raw string) string {
+		if raw != "" {
+			if mapped, ok := idMap[raw]; ok {
+				return mapped
+			}
+		}
+		mapped := parseOrGenerateUUID(raw)
+		if raw != "" {
+			idMap[raw] = mapped
+		}
+		return mapped
+	}
 
 	// Extract steps/nodes
 	if rawSteps, ok := dataObj["steps"].([]interface{}); ok {
@@ -76,7 +91,10 @@ func parseNodesAndEdges(workflowID string, data []interface{}) ([]parsedNode, []
 			}
 
 			idStr, _ := stepMap["id"].(string)
-			nodeID := parseOrGenerateUUID(idStr)
+			nodeID := mapNodeID(idStr)
+			if validNodeIDs[nodeID] {
+				continue
+			}
 			validNodeIDs[nodeID] = true
 			stepMap["id"] = nodeID
 
@@ -96,19 +114,26 @@ func parseNodesAndEdges(workflowID string, data []interface{}) ([]parsedNode, []
 				nodeName = name
 			}
 
-			var posBytes []byte
+			var posStr *string
 			if pos, exists := stepMap["position"]; exists && pos != nil {
-				posBytes, _ = json.Marshal(pos)
+				if posBytes, err := json.Marshal(pos); err == nil && len(posBytes) > 0 {
+					s := string(posBytes)
+					posStr = &s
+				}
 			}
 
-			configBytes, _ := json.Marshal(stepMap)
+			configBytes, err := json.Marshal(stepMap)
+			configStr := "{}"
+			if err == nil && len(configBytes) > 0 {
+				configStr = string(configBytes)
+			}
 
 			nodes = append(nodes, parsedNode{
 				ID:       nodeID,
 				Type:     nodeType,
 				Name:     nodeName,
-				Config:   configBytes,
-				Position: posBytes,
+				Config:   configStr,
+				Position: posStr,
 			})
 		}
 	}
@@ -123,22 +148,26 @@ func parseNodesAndEdges(workflowID string, data []interface{}) ([]parsedNode, []
 
 			edgeIDStr, _ := edgeMap["id"].(string)
 			edgeID := parseOrGenerateUUID(edgeIDStr)
+			for seenEdgeIDs[edgeID] {
+				edgeID = parseOrGenerateUUID("")
+			}
 
 			srcID, _ := edgeMap["source"].(string)
 			if srcID == "" {
 				srcID, _ = edgeMap["source_node_id"].(string)
 			}
-			srcID = parseOrGenerateUUID(srcID)
+			srcID = mapNodeID(srcID)
 
 			tgtID, _ := edgeMap["target"].(string)
 			if tgtID == "" {
 				tgtID, _ = edgeMap["target_node_id"].(string)
 			}
-			tgtID = parseOrGenerateUUID(tgtID)
+			tgtID = mapNodeID(tgtID)
 
 			if !validNodeIDs[srcID] || !validNodeIDs[tgtID] {
 				continue
 			}
+			seenEdgeIDs[edgeID] = true
 
 			var srcHandlePtr *string
 			if srcH, ok := edgeMap["sourceHandle"].(string); ok && srcH != "" {
@@ -237,7 +266,7 @@ func CreateWorkflowQuery(
 		for _, node := range nodes {
 			_, err = tx.Exec(
 				ctx,
-				`INSERT INTO workflow_nodes (id, workflow_id, type, name, config, position) VALUES ($1, $2, $3, $4, $5, $6)`,
+				`INSERT INTO workflow_nodes (id, workflow_id, type, name, config, position) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)`,
 				node.ID,
 				workflow.ID,
 				node.Type,
@@ -569,10 +598,9 @@ func UpdateWorkflowQuery(
 	var description *string
 	var data []interface{}
 
-	var dataStrings []string
-	var dataStringsPtr *[]string
+	var dataStringsArg interface{}
 	if req.Data != nil {
-		dataStrings = make([]string, len(*req.Data))
+		dataStrings := make([]string, len(*req.Data))
 		for i, item := range *req.Data {
 			b, err := json.Marshal(item)
 			if err != nil {
@@ -580,7 +608,7 @@ func UpdateWorkflowQuery(
 			}
 			dataStrings[i] = string(b)
 		}
-		dataStringsPtr = &dataStrings
+		dataStringsArg = dataStrings
 	}
 
 	err = tx.QueryRow(
@@ -612,7 +640,7 @@ func UpdateWorkflowQuery(
 		`,
 		req.Name,
 		req.Description,
-		dataStringsPtr,
+		dataStringsArg,
 		req.LastRunStatus,
 		workflowID,
 		userID,
@@ -655,7 +683,7 @@ func UpdateWorkflowQuery(
 		for _, node := range nodes {
 			_, err = tx.Exec(
 				ctx,
-				`INSERT INTO workflow_nodes (id, workflow_id, type, name, config, position) VALUES ($1, $2, $3, $4, $5, $6)`,
+				`INSERT INTO workflow_nodes (id, workflow_id, type, name, config, position) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)`,
 				node.ID,
 				workflowID,
 				node.Type,
