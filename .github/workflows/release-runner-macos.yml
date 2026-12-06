@@ -1,12 +1,6 @@
 name: Release Runner (macOS)
 
 on:
-  push:
-    branches:
-      - main
-      - feat/react-flow-integration
-    tags:
-      - "runner-v*"
   workflow_dispatch:
     inputs:
       tag:
