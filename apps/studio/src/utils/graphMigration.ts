@@ -1,67 +1,161 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { WorkflowStep, FlowEdge } from '@/models/workflow';
+import {
+  FlowEdgeSchema,
+  WorkflowTerminalDomainSchema,
+  type FlowEdge,
+  type WorkflowStep,
+} from '@/models/workflow';
 
 export interface GraphData {
   steps: WorkflowStep[];
   edges: FlowEdge[];
 }
 
+const createTerminalStep = (
+  title: 'Start' | 'End',
+  position: { x: number; y: number },
+  id: string = uuidv4(),
+): WorkflowStep => ({
+  ...WorkflowTerminalDomainSchema.parse({
+    id,
+    title,
+    domain: 'terminal',
+    action: 'none',
+    app: 'none',
+    config: {},
+    position,
+    onFail: 'stop',
+    status: 'idle',
+  }),
+  children: [],
+});
+
+const createSmoothEdge = (
+  source: string,
+  target: string,
+  extra?: Partial<FlowEdge>,
+): FlowEdge =>
+  FlowEdgeSchema.parse({
+    id: extra?.id || `e-${source}-${target}`,
+    source,
+    target,
+    type: 'smoothstep',
+    animated: false,
+    ...extra,
+  });
+
+const isStartStep = (step: WorkflowStep) =>
+  step.domain === 'terminal' && step.title === 'Start';
+
+const isEndStep = (step: WorkflowStep) =>
+  step.domain === 'terminal' && step.title === 'End';
+
+const findGraphBoundaries = (
+  steps: WorkflowStep[],
+  edges: FlowEdge[],
+): { roots: WorkflowStep[]; leaves: WorkflowStep[] } => {
+  if (steps.length === 0) return { roots: [], leaves: [] };
+
+  const stepIds = new Set(steps.map((s) => s.id));
+  const inDegree = new Map<string, number>();
+  const outDegree = new Map<string, number>();
+  steps.forEach((s) => {
+    inDegree.set(s.id, 0);
+    outDegree.set(s.id, 0);
+  });
+
+  edges.forEach((e) => {
+    if (stepIds.has(e.source) && stepIds.has(e.target)) {
+      inDegree.set(e.target, (inDegree.get(e.target) || 0) + 1);
+      outDegree.set(e.source, (outDegree.get(e.source) || 0) + 1);
+    }
+  });
+
+  const roots = steps.filter((s) => (inDegree.get(s.id) || 0) === 0);
+  const leaves = steps.filter((s) => (outDegree.get(s.id) || 0) === 0);
+
+  return {
+    roots: roots.length > 0 ? roots : [steps[0]],
+    leaves: leaves.length > 0 ? leaves : [steps[steps.length - 1]],
+  };
+};
+
 /**
- * Traverses a nested tree structure and flattens it into steps and edges.
- * Also calculates clean DAG positions for nodes that do not have positions.
+ * Ensures every workflow graph has Start and End terminal boundary nodes
+ * wired to the graph roots and leaves.
  */
-export const treeToGraph = (
-  rawSteps: WorkflowStep[] = [],
-  existingEdges: FlowEdge[] = [],
+export const ensureTerminalBounds = (
+  steps: WorkflowStep[],
+  edges: FlowEdge[],
 ): GraphData => {
-  if (!rawSteps || rawSteps.length === 0) {
-    const startId = uuidv4();
-    const endId = uuidv4();
-    const defaultSteps: WorkflowStep[] = [
-      {
-        id: startId,
-        title: 'Start',
-        domain: 'terminal',
-        action: 'none',
-        app: 'none',
-        config: {},
-        position: { x: 250, y: 50 },
-        onFail: 'stop',
-        status: 'idle',
-        children: [],
-      },
-      {
-        id: endId,
-        title: 'End',
-        domain: 'terminal',
-        action: 'none',
-        app: 'none',
-        config: { ms: 0 },
-        position: { x: 250, y: 250 },
-        onFail: 'stop',
-        status: 'idle',
-        children: [],
-      },
-    ];
-    const defaultEdges: FlowEdge[] = [
-      {
-        id: `e-${startId}-${endId}`,
-        source: startId,
-        target: endId,
-        type: 'smoothstep',
-        animated: false,
-      },
-    ];
-    return { steps: defaultSteps, edges: defaultEdges };
+  const existingStart = steps.find(isStartStep);
+  const existingEnd = steps.find(isEndStep);
+
+  if (existingStart && existingEnd) {
+    return { steps, edges };
   }
 
+  const nextSteps = [...steps];
+  const nextEdges = [...edges];
+  const edgeKeys = new Set(
+    nextEdges.map((e) => `${e.source}->${e.target}:${e.sourceHandle || ''}`),
+  );
+
+  const pushEdge = (source: string, target: string) => {
+    const key = `${source}->${target}:`;
+    if (edgeKeys.has(key)) return;
+    edgeKeys.add(key);
+    nextEdges.push(createSmoothEdge(source, target));
+  };
+
+  const functionalSteps = nextSteps.filter(
+    (s) => !isStartStep(s) && !isEndStep(s),
+  );
+
+  if (functionalSteps.length === 0) {
+    const startNode =
+      existingStart || createTerminalStep('Start', { x: 250, y: 50 });
+    const endNode = existingEnd || createTerminalStep('End', { x: 250, y: 250 });
+    if (!existingStart) nextSteps.unshift(startNode);
+    if (!existingEnd) nextSteps.push(endNode);
+    pushEdge(startNode.id, endNode.id);
+    return {
+      steps: autoLayoutGraph(nextSteps, nextEdges),
+      edges: nextEdges,
+    };
+  }
+
+  const { roots, leaves } = findGraphBoundaries(functionalSteps, nextEdges);
+
+  const startNode =
+    existingStart || createTerminalStep('Start', { x: 250, y: 50 });
+  if (!existingStart) {
+    nextSteps.unshift(startNode);
+    roots.forEach((root) => pushEdge(startNode.id, root.id));
+  }
+
+  const endNode = existingEnd || createTerminalStep('End', { x: 250, y: 250 });
+  if (!existingEnd) {
+    nextSteps.push(endNode);
+    leaves.forEach((leaf) => pushEdge(leaf.id, endNode.id));
+  }
+
+  return {
+    steps: autoLayoutGraph(nextSteps, nextEdges),
+    edges: nextEdges,
+  };
+};
+
+const flattenStepsAndEdges = (
+  rawSteps: WorkflowStep[],
+  existingEdges: FlowEdge[] = [],
+): GraphData => {
   // Check if steps already appear to be flat and edges exist
   const hasNestedChildren = rawSteps.some(
     (s) => s.children && s.children.length > 0,
   );
 
   if (!hasNestedChildren && existingEdges && existingEdges.length > 0) {
-    // Already in graph format. Ensure all have positions.
     const stepsWithPos = ensurePositions(rawSteps, existingEdges);
     return { steps: stepsWithPos, edges: existingEdges };
   }
@@ -80,16 +174,14 @@ export const treeToGraph = (
     const edgeKey = `${source}->${target}:${sourceHandle || ''}`;
     if (!edgeSet.has(edgeKey)) {
       edgeSet.add(edgeKey);
-      generatedEdges.push({
-        id: `e-${source}-${target}-${Math.random().toString(36).substr(2, 5)}`,
-        source,
-        target,
-        sourceHandle: sourceHandle || undefined,
-        targetHandle: targetHandle || undefined,
-        type: 'smoothstep',
-        animated: false,
-        label,
-      });
+      generatedEdges.push(
+        createSmoothEdge(source, target, {
+          id: `e-${source}-${target}-${Math.random().toString(36).substr(2, 5)}`,
+          sourceHandle: sourceHandle || undefined,
+          targetHandle: targetHandle || undefined,
+          label,
+        }),
+      );
     }
   };
 
@@ -119,7 +211,6 @@ export const treeToGraph = (
 
     if (children && children.length > 0) {
       if (step.action === 'if') {
-        // IF step: First child is TRUE branch, second child (if exists) is FALSE branch
         children.forEach((child: WorkflowStep, index: number) => {
           const isTrue = index === 0;
           walkTree(child, step.id, {
@@ -128,7 +219,6 @@ export const treeToGraph = (
           });
         });
       } else if (step.action === 'loop') {
-        // Loop step: First child is loop-body
         children.forEach((child: WorkflowStep, index: number) => {
           const isBody = index === 0;
           walkTree(child, step.id, {
@@ -137,7 +227,6 @@ export const treeToGraph = (
           });
         });
       } else {
-        // Normal sequential children
         children.forEach((child: WorkflowStep) => {
           walkTree(child, step.id);
         });
@@ -145,9 +234,7 @@ export const treeToGraph = (
     }
   };
 
-  // If top-level steps have parent-child connections sequentially
   if (rawSteps.length > 1 && !hasNestedChildren) {
-    // Linear list of steps without children (like sample.json)
     for (let i = 0; i < rawSteps.length; i++) {
       flattenedSteps.push({ ...rawSteps[i], children: [] });
       if (i > 0) {
@@ -155,13 +242,11 @@ export const treeToGraph = (
       }
     }
   } else {
-    // Root nodes walk
     rawSteps.forEach((rootStep) => {
       walkTree(rootStep);
     });
   }
 
-  // Combine with any existing valid edges
   if (existingEdges && existingEdges.length > 0) {
     existingEdges.forEach((e) => {
       const edgeKey = `${e.source}->${e.target}:${e.sourceHandle || ''}`;
@@ -172,12 +257,84 @@ export const treeToGraph = (
     });
   }
 
-  // Calculate layout positions
-  const stepsWithPositions = autoLayoutGraph(flattenedSteps, generatedEdges);
+  return {
+    steps: autoLayoutGraph(flattenedSteps, generatedEdges),
+    edges: generatedEdges,
+  };
+};
+
+/**
+ * Traverses a nested tree structure and flattens it into steps and edges.
+ * Also calculates clean DAG positions and guarantees Start/End terminal bounds.
+ */
+export const treeToGraph = (
+  rawSteps: WorkflowStep[] = [],
+  existingEdges: FlowEdge[] = [],
+): GraphData => {
+  if (!rawSteps || rawSteps.length === 0) {
+    const startNode = createTerminalStep('Start', { x: 250, y: 50 });
+    const endNode = createTerminalStep('End', { x: 250, y: 250 });
+    return {
+      steps: [startNode, endNode],
+      edges: [createSmoothEdge(startNode.id, endNode.id)],
+    };
+  }
+
+  const graph = flattenStepsAndEdges(rawSteps, existingEdges);
+  return ensureTerminalBounds(graph.steps, graph.edges);
+};
+
+/**
+ * Splices newly generated steps into an existing graph before its End node.
+ */
+export const appendGraphSteps = (
+  existingSteps: WorkflowStep[],
+  existingEdges: FlowEdge[],
+  newRawSteps: WorkflowStep[],
+): GraphData => {
+  const cleanNew = newRawSteps.filter((s) => !isStartStep(s) && !isEndStep(s));
+  if (cleanNew.length === 0) {
+    return ensureTerminalBounds(existingSteps, existingEdges);
+  }
+
+  const base = ensureTerminalBounds(existingSteps, existingEdges);
+  const sub = flattenStepsAndEdges(cleanNew, []);
+
+  const endNode = base.steps.find(isEndStep)!;
+  const incomingToEnd = base.edges.filter((e) => e.target === endNode.id);
+  const keptEdges = base.edges.filter((e) => e.target !== endNode.id);
+
+  const { roots: subRoots, leaves: subLeaves } = findGraphBoundaries(
+    sub.steps,
+    sub.edges,
+  );
+
+  const bridgeEdges: FlowEdge[] = [];
+  const tailSources =
+    incomingToEnd.length > 0
+      ? incomingToEnd.map((e) => e.source)
+      : [base.steps.find(isStartStep)!.id];
+
+  tailSources.forEach((srcId) => {
+    subRoots.forEach((root) => {
+      bridgeEdges.push(createSmoothEdge(srcId, root.id));
+    });
+  });
+
+  subLeaves.forEach((leaf) => {
+    bridgeEdges.push(createSmoothEdge(leaf.id, endNode.id));
+  });
+
+  const mergedSteps = [
+    ...base.steps.filter((s) => s.id !== endNode.id),
+    ...sub.steps,
+    endNode,
+  ];
+  const mergedEdges = [...keptEdges, ...sub.edges, ...bridgeEdges];
 
   return {
-    steps: stepsWithPositions,
-    edges: generatedEdges,
+    steps: autoLayoutGraph(mergedSteps, mergedEdges),
+    edges: mergedEdges,
   };
 };
 
