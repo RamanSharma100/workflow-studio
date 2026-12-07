@@ -50,14 +50,17 @@ jobs:
         env:
           HAS_AZURE: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' && (vars.AZURE_SIGNING_ENDPOINT != '' || secrets.AZURE_SIGNING_ENDPOINT != '') && (vars.AZURE_SIGNING_ACCOUNT != '' || secrets.AZURE_SIGNING_ACCOUNT != '') && (vars.AZURE_SIGNING_PROFILE != '' || secrets.AZURE_SIGNING_PROFILE != '') }}
           HAS_PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+          HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && (vars.SIGNPATH_ORGANIZATION_ID != '' || secrets.SIGNPATH_ORGANIZATION_ID != '') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/runner-v') || github.event_name == 'workflow_dispatch') }}
         run: |
           if ($env:HAS_AZURE -eq 'true') {
             Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=azure"
           } elseif ($env:HAS_PFX -eq 'true') {
             Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=pfx"
+          } elseif ($env:HAS_SIGNPATH -eq 'true') {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=signpath"
           } else {
             Add-Content -Path $env:GITHUB_OUTPUT -Value "mode=none"
-            Write-Warning "No Windows signing credentials configured (Azure Artifact Signing or WINDOWS_CERT_PFX_BASE64); .exe will be unsigned."
+            Write-Warning "No active Windows signing credentials configured for this ref (Azure, PFX, or SignPath); .exe will be unsigned."
           }
 
       - name: Sign runner binary with Azure Artifact Signing
@@ -94,6 +97,32 @@ jobs:
           } finally {
             Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
           }
+
+      - name: Upload unsigned runner binary for SignPath
+        if: steps.signing.outputs.mode == 'signpath'
+        id: upload-unsigned-bin
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-runner-bin
+          path: apps/runner/target/release/workflow-runner.exe
+          if-no-files-found: error
+
+      - name: Sign runner binary with SignPath (OSS)
+        if: steps.signing.outputs.mode == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'workflow-studio' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-bin.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ./dist/signed-bin
+
+      - name: Stage SignPath-signed runner binary
+        if: steps.signing.outputs.mode == 'signpath'
+        shell: pwsh
+        run: Copy-Item -Path "./dist/signed-bin/workflow-runner.exe" -Destination "apps/runner/target/release/workflow-runner.exe" -Force
 
       - name: Install Inno Setup
         shell: pwsh
@@ -142,6 +171,32 @@ jobs:
           } finally {
             Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
           }
+
+      - name: Upload unsigned Windows installer for SignPath
+        if: steps.signing.outputs.mode == 'signpath'
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-installer
+          path: dist/installers/workflow-runner-windows-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Sign Windows installer with SignPath (OSS)
+        if: steps.signing.outputs.mode == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'workflow-studio' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ./dist/signed-installer
+
+      - name: Stage SignPath-signed Windows installer
+        if: steps.signing.outputs.mode == 'signpath'
+        shell: pwsh
+        run: Copy-Item -Path "./dist/signed-installer/workflow-runner-windows-x64-setup.exe" -Destination "dist/installers/workflow-runner-windows-x64-setup.exe" -Force
 
       - uses: actions/upload-artifact@v4
         with:
