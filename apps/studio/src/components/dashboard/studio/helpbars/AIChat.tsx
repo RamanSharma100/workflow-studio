@@ -17,16 +17,16 @@ import useToast from '@/hooks/useToast';
 import useAPI from '@/hooks/useAPI';
 import { PRESET_PROMPTS } from '@/data/templates';
 import { AIService } from '@/services/ai.service';
-import { treeToGraph } from '@/utils';
+import {
+  appendGraphSteps,
+  computeStepDiff,
+  normalizeAndValidateAISteps,
+  parseAIChatResponse,
+  treeToGraph,
+  type StepDiff,
+} from '@/utils';
 
 
-
-type StepDiff = {
-  totalNew: number;
-  added: string[];
-  modified: string[];
-  removed: string[];
-};
 
 type Message = {
   id: string;
@@ -43,56 +43,6 @@ const DEFAULT_MESSAGE: Message = {
   role: 'assistant',
   content:
     "Hello! I'm your Workflow AI powered by Gemini. Type any instruction (e.g. 'Log into Amazon and check order status') or click a quick prompt template below to build the nodes.",
-};
-
-const flattenSteps = (arr: any[]): any[] => {
-  let res: any[] = [];
-  if (!Array.isArray(arr)) return res;
-  for (const item of arr) {
-    res.push(item);
-    if (item.children && item.children.length > 0) {
-      res = res.concat(flattenSteps(item.children));
-    }
-  }
-  return res;
-};
-
-const computeStepDiff = (oldSteps: any[], newSteps: any[]): StepDiff => {
-  const oldFlat = flattenSteps(oldSteps);
-  const newFlat = flattenSteps(newSteps);
-
-  const oldFlatMap = new Map(oldFlat.map((s) => [s.id || s.title, s]));
-  const newFlatMap = new Map(newFlat.map((s) => [s.id || s.title, s]));
-
-  const added: string[] = [];
-  const modified: string[] = [];
-  const removed: string[] = [];
-
-  for (const step of newFlat) {
-    const key = step.id || step.title;
-    if (!oldFlatMap.has(key)) {
-      added.push(`${step.title || step.action} (${step.domain || 'node'})`);
-    } else {
-      const prev = oldFlatMap.get(key);
-      if (JSON.stringify(prev?.config) !== JSON.stringify(step.config)) {
-        modified.push(`${step.title || step.action} (config updated)`);
-      }
-    }
-  }
-
-  for (const step of oldFlat) {
-    const key = step.id || step.title;
-    if (!newFlatMap.has(key)) {
-      removed.push(`${step.title || step.action} (${step.domain || 'node'})`);
-    }
-  }
-
-  return {
-    totalNew: newFlat.length,
-    added,
-    modified,
-    removed,
-  };
 };
 
 const AIChat = () => {
@@ -197,28 +147,22 @@ const AIChat = () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       setStatusMessage('Contacting Gemini 3.6 Flash API...');
 
-      const resData = await AIService.chat(api, promptText, {
+      const rawResponse = await AIService.chat(api, promptText, {
         name: workflow?.name,
         steps: steps,
         variables: workflow?.variables,
       });
+      const resData = parseAIChatResponse(rawResponse);
 
       setStatusMessage('Formatting automation step graph...');
 
-      const stepsList = resData.steps || [];
-      let formattedSteps: any[] = [];
+      const stepsList = resData.steps;
+      let formattedSteps: ReturnType<typeof normalizeAndValidateAISteps> = [];
       let diffSummary: StepDiff | undefined;
 
       if (stepsList.length > 0) {
         setStatusMessage('Calculating step changes & diff...');
-        formattedSteps = stepsList.map((stepData: any, idx: number) => ({
-          ...stepData,
-          config: stepData.config || {},
-          position: { x: 400, y: 120 + idx * 140 },
-          children: stepData.children || [],
-          onFail: stepData.onFail || 'stop',
-          app: stepData.app || (stepData.domain === 'web' ? 'web' : 'os'),
-        }));
+        formattedSteps = normalizeAndValidateAISteps(stepsList);
 
         diffSummary = computeStepDiff(steps, formattedSteps);
       }
@@ -246,10 +190,10 @@ const AIChat = () => {
           });
           toast.success(`✨ Replaced canvas with ${newSteps.length}-node workflow!`);
         } else {
-          const combinedSteps = [...steps, ...formattedSteps];
-          const { steps: newSteps, edges: newEdges } = treeToGraph(
-            combinedSteps,
+          const { steps: newSteps, edges: newEdges } = appendGraphSteps(
+            steps,
             (workflow as any).edges || [],
+            formattedSteps,
           );
           dispatch({
             type: 'UPDATE_GRAPH',
