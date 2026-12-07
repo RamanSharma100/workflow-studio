@@ -2,12 +2,15 @@ import clsx from 'clsx';
 import { useMemo, useState } from 'react';
 import {
   FaApple,
+  FaCheck,
   FaCheckCircle,
+  FaCopy,
   FaDownload,
   FaExternalLinkAlt,
   FaLinux,
   FaShieldAlt,
   FaSync,
+  FaTerminal,
   FaWindows,
 } from 'react-icons/fa';
 
@@ -48,6 +51,30 @@ export const RunnerDownloadPanel = ({
 }: RunnerDownloadPanelProps) => {
   const detectedOS = useMemo(() => detectPlatform(), []);
   const [selectedOS, setSelectedOS] = useState<RunnerPlatform>(detectedOS);
+  const [showManual, setShowManual] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  const manualCommand = useMemo(() => {
+    const apiUrl = (
+      (import.meta.env.VITE_APP_BACKEND_URL as string | undefined)?.trim() ||
+      'https://workflow-studio-sandy.vercel.app'
+    ).replace(/\/+$/, '');
+    const studioUrl =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : 'https://studio-workflow-wine.vercel.app';
+    return `git clone https://github.com/RamanSharma100/workflow-studio.git && cd workflow-studio/apps/runner && cargo run --release -- --api-url ${apiUrl} --studio-url ${studioUrl}`;
+  }, []);
+
+  const handleCopyManual = async () => {
+    try {
+      await navigator.clipboard.writeText(manualCommand);
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 2000);
+    } catch {
+      // ignore clipboard errors in restricted contexts
+    }
+  };
 
   const urls = useMemo(() => {
     const base = getReleasesBaseUrl();
@@ -55,6 +82,9 @@ export const RunnerDownloadPanel = ({
       windows:
         (import.meta.env.VITE_APP_RUNNER_WIN_URL as string | undefined)?.trim() ||
         `${base}/workflow-runner-windows-x64-setup.exe`,
+      windowsZip:
+        (import.meta.env.VITE_APP_RUNNER_WIN_ZIP_URL as string | undefined)?.trim() ||
+        `${base}/workflow-runner-windows-x64.zip`,
       macos:
         (import.meta.env.VITE_APP_RUNNER_MAC_URL as string | undefined)?.trim() ||
         (import.meta.env.VITE_APP_RUNNER_MAC_ARM_URL as string | undefined)?.trim() ||
@@ -127,23 +157,33 @@ export const RunnerDownloadPanel = ({
       {/* Download Action Box */}
       <div className="p-5 rounded-2xl bg-gray-50 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 space-y-4">
         {selectedOS === 'windows' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-3">
             <div>
               <h4 className="font-bold text-gray-900 dark:text-white">
                 Workflow Runner for Windows (x64)
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Per-user installer (<code className="font-mono">.exe</code>). Installs to AppData and runs in your desktop session so UI &amp; browser automation works.
+                Choose the Setup installer (<code className="font-mono">.exe</code>) or the Portable bundle (<code className="font-mono">.zip</code> with <code className="font-mono">workflow-runner.exe</code> + <code className="font-mono">MANUAL.txt</code>).
               </p>
             </div>
-            <a
-              href={urls.windows}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm whitespace-nowrap transition-colors shadow-sm">
-              <FaDownload />
-              Download .exe
-            </a>
+            <div className="flex flex-wrap gap-3">
+              <a
+                href={urls.windows}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm whitespace-nowrap transition-colors shadow-sm">
+                <FaDownload />
+                Download Setup .exe
+              </a>
+              <a
+                href={urls.windowsZip}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-white font-bold text-sm whitespace-nowrap transition-colors">
+                <FaDownload />
+                Download .zip (exe + Manual)
+              </a>
+            </div>
           </div>
         )}
 
@@ -196,14 +236,84 @@ export const RunnerDownloadPanel = ({
 
         <div className="flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3">
           <FaShieldAlt className="mt-0.5 shrink-0" />
-          <span>
-            {selectedOS === 'windows' &&
-              'If Windows SmartScreen appears on early builds, click "More info" → "Run anyway".'}
-            {selectedOS === 'macos' &&
-              'On macOS, right-click → Open if Gatekeeper prompts, and allow Accessibility & Screen Recording permissions for desktop steps.'}
-            {selectedOS === 'linux' &&
-              'Run workflow-runner inside your desktop session (X11/Wayland) so browser and GUI automation have display access.'}
-          </span>
+          <div className="space-y-1.5">
+            {selectedOS === 'windows' && (
+              <>
+                <p>
+                  <strong>Beta unsigned installer:</strong> If Windows SmartScreen appears, click{' '}
+                  <strong>&ldquo;More info&rdquo;</strong> &rarr; <strong>&ldquo;Run anyway&rdquo;</strong>.
+                </p>
+                <p className="text-[11px] opacity-90">
+                  If <strong>Windows 11 Smart App Control</strong> blocks the downloaded{' '}
+                  <code className="font-mono">.exe</code> while our public signing certificate is pending, use the manual source setup below (or run on Windows 10 / Linux / macOS).
+                </p>
+              </>
+            )}
+            {selectedOS === 'macos' && (
+              <p>
+                <strong>Beta unsigned installer:</strong> Right-click the{' '}
+                <code className="font-mono">.pkg</code> &rarr; <strong>Open</strong> (or allow in{' '}
+                <strong>System Settings &rarr; Privacy &amp; Security</strong>), then grant{' '}
+                <strong>Accessibility</strong> &amp; <strong>Screen Recording</strong> permissions.
+              </p>
+            )}
+            {selectedOS === 'linux' && (
+              <p>
+                Run <code className="font-mono">workflow-runner</code> inside your logged-in desktop session (X11/Wayland) so browser and GUI automation have display access.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Collapsible Manual / Build-from-Source Beta Guide */}
+        <div className="border-t border-gray-200 dark:border-gray-800 pt-3">
+          <button
+            type="button"
+            onClick={() => setShowManual((prev) => !prev)}
+            className="inline-flex items-center gap-2 text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer">
+            <FaTerminal />
+            {showManual
+              ? 'Hide manual beta setup (run from source)'
+              : 'Blocked by Windows or prefer running from source? Manual beta setup'}
+          </button>
+
+          {showManual && (
+            <div className="mt-3 space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
+              <p>
+                Install{' '}
+                <a
+                  href="https://rustup.rs"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-violet-600 dark:text-violet-400 underline font-semibold">
+                  Rust (rustup)
+                </a>{' '}
+                and Git, then run the runner directly from source:
+              </p>
+              <div className="relative">
+                <pre className="p-3 pr-20 rounded-xl bg-gray-900 text-gray-100 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all">
+                  {manualCommand}
+                </pre>
+                <button
+                  type="button"
+                  onClick={handleCopyManual}
+                  className="absolute top-2 right-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-[11px] font-semibold cursor-pointer">
+                  {copiedCmd ? (
+                    <>
+                      <FaCheck className="text-emerald-400" /> Copied
+                    </>
+                  ) : (
+                    <>
+                      <FaCopy /> Copy
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Once started, the runner opens <code className="font-mono">/oauth</code> in your browser automatically to link your device.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
