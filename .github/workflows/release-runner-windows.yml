@@ -198,10 +198,26 @@ jobs:
         shell: pwsh
         run: Copy-Item -Path "./dist/signed-installer/workflow-runner-windows-x64-setup.exe" -Destination "dist/installers/workflow-runner-windows-x64-setup.exe" -Force
 
+      - name: Package portable Windows .zip (exe + manual)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/installers | Out-Null
+          $stageDir = Join-Path $env:RUNNER_TEMP "windows-zip-stage"
+          if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item "apps/runner/target/release/workflow-runner.exe" (Join-Path $stageDir "workflow-runner.exe") -Force
+          Copy-Item "apps/runner/packaging/windows/MANUAL.txt" (Join-Path $stageDir "MANUAL.txt") -Force
+          Copy-Item "scripts/install-templates/start-runner.bat" (Join-Path $stageDir "start-runner.bat") -Force
+          $zipPath = Join-Path (Resolve-Path "dist/installers").Path "workflow-runner-windows-x64.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: dist/installers/workflow-runner-windows-x64-setup.exe
+          path: |
+            dist/installers/workflow-runner-windows-x64-setup.exe
+            dist/installers/workflow-runner-windows-x64.zip
           if-no-files-found: error
 
   publish-windows:
@@ -217,10 +233,10 @@ jobs:
           name: windows-installer
           path: release-assets
 
-      - name: Publish Windows installer to GitHub Release
+      - name: Publish Windows installer and ZIP to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: "Workflow Runner ${{ github.event.inputs.tag || github.ref_name }}"
           generate_release_notes: true
-          files: release-assets/workflow-runner-windows-x64-setup.exe
+          files: release-assets/*

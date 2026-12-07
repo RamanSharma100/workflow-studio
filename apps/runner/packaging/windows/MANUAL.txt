@@ -1,0 +1,47 @@
+======================================================================
+  Workflow Studio Runner Agent - Beta User Manual (Windows)
+======================================================================
+
+1. QUICK START
+--------------
+1) Extract this ZIP to a folder (for example: C:\WorkflowRunner).
+2) Double-click "workflow-runner.exe" (or "start-runner.bat" for auto-restart).
+3) Your default browser will open Workflow Studio's /oauth authorization page.
+4) Sign in (if prompted) and click "Authorize Runner".
+5) Return to Workflow Studio -> Runner Devices: your PC will appear Online.
+
+2. WINDOWS SMARTSCREEN / SMART APP CONTROL (BETA BUILDS)
+--------------------------------------------------------
+During early Beta (while our public code-signing certificate is pending):
+
+- Windows Defender SmartScreen ("Windows protected your PC"):
+  Click "More info" -> "Run anyway".
+
+- Windows 11 Smart App Control:
+  If Smart App Control is enforced on your PC and blocks unsigned .exe files,
+  you can run the runner directly from source using Rust (rustup.rs):
+
+    git clone https://github.com/RamanSharma100/workflow-studio.git
+    cd workflow-studio\apps\runner
+    cargo run --release -- --api-url https://workflow-studio-sandy.vercel.app --studio-url https://studio-workflow-wine.vercel.app
+
+3. CUSTOM SERVER URLS (OPTIONAL)
+--------------------------------
+Production URLs are already compiled into workflow-runner.exe.
+To point to a custom server, pass CLI flags or create a ".env" file
+in the same folder as workflow-runner.exe:
+
+  WORKFLOW_API_URL=https://workflow-studio-sandy.vercel.app
+  STUDIO_URL=https://studio-workflow-wine.vercel.app
+
+Or via command line:
+  workflow-runner.exe --api-url https://your-api.com --studio-url https://your-studio.com
+
+4. CONFIG & TROUBLESHOOTING
+---------------------------
+- Saved device credentials are stored in:
+  %APPDATA%\workflow-studio\config.json
+- To re-pair this machine as a new device, delete config.json and restart
+  workflow-runner.exe.
+- Keep workflow-runner.exe running in your logged-in desktop session so
+  browser and desktop UI actions have screen access.
