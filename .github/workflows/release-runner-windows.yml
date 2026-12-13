@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         env:
           WORKFLOW_DEFAULT_API_URL: ${{ github.event.inputs.api_url || vars.PROD_API_URL || 'https://workflow-studio-sandy.vercel.app' }}
-          WORKFLOW_DEFAULT_STUDIO_URL: ${{ github.event.inputs.studio_url || vars.PROD_STUDIO_URL || 'https://studio-workflow-wine.vercel.app' }}
+          WORKFLOW_DEFAULT_STUDIO_URL: ${{ github.event.inputs.studio_url || vars.PROD_STUDIO_URL || 'https://studio.rsharma.tech' }}
         run: cargo build --release
 
       - name: Check Windows code-signing configuration

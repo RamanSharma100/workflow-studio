@@ -23,7 +23,7 @@ During early Beta (while our public code-signing certificate is pending):
 
     git clone https://github.com/RamanSharma100/workflow-studio.git
     cd workflow-studio\apps\runner
-    cargo run --release -- --api-url https://workflow-studio-sandy.vercel.app --studio-url https://studio-workflow-wine.vercel.app
+    cargo run --release -- --api-url https://workflow-studio-sandy.vercel.app --studio-url https://studio.rsharma.tech
 
 3. CUSTOM SERVER URLS (OPTIONAL)
 --------------------------------
@@ -32,7 +32,7 @@ To point to a custom server, pass CLI flags or create a ".env" file
 in the same folder as workflow-runner.exe:
 
   WORKFLOW_API_URL=https://workflow-studio-sandy.vercel.app
-  STUDIO_URL=https://studio-workflow-wine.vercel.app
+  STUDIO_URL=https://studio.rsharma.tech
 
 Or via command line:
   workflow-runner.exe --api-url https://your-api.com --studio-url https://your-studio.com
@@ -45,3 +45,9 @@ Or via command line:
   workflow-runner.exe.
 - Keep workflow-runner.exe running in your logged-in desktop session so
   browser and desktop UI actions have screen access.
+
+5. SUPPORT & LINKS
+------------------
+- Web Studio:    https://studio.rsharma.tech
+- Beta Waitlist: https://workflow-studio.rsharma.tech
+- Support Email: founder@studio.rsharma.tech
