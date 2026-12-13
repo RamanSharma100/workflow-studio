@@ -15,6 +15,11 @@ import {
 } from 'react-icons/fa';
 
 import { Button } from '@/shared';
+import {
+  API_FALLBACK_URL,
+  GITHUB_REPO_URL,
+  STUDIO_PUBLIC_URL,
+} from '@/lib/constants';
 
 export type RunnerPlatform = 'windows' | 'macos' | 'linux';
 
@@ -25,8 +30,7 @@ interface RunnerDownloadPanelProps {
   compact?: boolean;
 }
 
-const DEFAULT_RELEASES_BASE_URL =
-  'https://github.com/RamanSharma100/workflow-studio/releases/latest/download';
+const DEFAULT_RELEASES_BASE_URL = `${GITHUB_REPO_URL}/releases/latest/download`;
 
 const detectPlatform = (): RunnerPlatform => {
   if (typeof navigator === 'undefined') return 'windows';
@@ -57,13 +61,13 @@ export const RunnerDownloadPanel = ({
   const manualCommand = useMemo(() => {
     const apiUrl = (
       (import.meta.env.VITE_APP_BACKEND_URL as string | undefined)?.trim() ||
-      'https://workflow-studio-sandy.vercel.app'
+      API_FALLBACK_URL
     ).replace(/\/+$/, '');
     const studioUrl =
       typeof window !== 'undefined'
         ? window.location.origin
-        : 'https://studio-workflow-wine.vercel.app';
-    return `git clone https://github.com/RamanSharma100/workflow-studio.git && cd workflow-studio/apps/runner && cargo run --release -- --api-url ${apiUrl} --studio-url ${studioUrl}`;
+        : STUDIO_PUBLIC_URL;
+    return `git clone ${GITHUB_REPO_URL}.git && cd workflow-studio/apps/runner && cargo run --release -- --api-url ${apiUrl} --studio-url ${studioUrl}`;
   }, []);
 
   const handleCopyManual = async () => {
@@ -94,7 +98,7 @@ export const RunnerDownloadPanel = ({
         `${base}/workflow-runner-linux-amd64.deb`,
       releasesPage:
         (import.meta.env.VITE_APP_RUNNER_RELEASES_PAGE_URL as string | undefined)?.trim() ||
-        'https://github.com/RamanSharma100/workflow-studio/releases/latest',
+        `${GITHUB_REPO_URL}/releases/latest`,
     };
   }, []);
 

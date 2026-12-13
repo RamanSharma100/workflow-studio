@@ -3,10 +3,12 @@ name = "workflow-runner"
 version = "0.1.0"
 edition = "2021"
 description = "Workflow Studio Cross-Platform Automation Runner Agent"
+homepage = "https://studio.rsharma.tech"
+repository = "https://github.com/RamanSharma100/workflow-studio"
 license = "MIT"
 
 [package.metadata.deb]
-maintainer = "Workflow Studio"
+maintainer = "Workflow Studio <founder@studio.rsharma.tech>"
 section = "utils"
 priority = "optional"
 depends = "$auto"

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaBolt, FaGithub, FaTimes, FaBars } from 'react-icons/fa';
 import useAuth from '@/hooks/useAuth';
+import { GITHUB_REPO_URL } from '@/lib/constants';
 import { Button } from '@/shared/ui';
 
 export const Header = () => {
@@ -51,7 +52,7 @@ export const Header = () => {
         {/* Right Action Buttons */}
         <div className="hidden sm:flex items-center gap-3">
           <a
-            href="https://github.com/RamanSharma100/workflow-studio"
+            href={GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10 hover:border-white/20 bg-white/[0.03] text-xs font-medium text-gray-300 hover:text-white transition-all">

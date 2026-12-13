@@ -40,7 +40,7 @@ jobs:
         working-directory: apps/runner
         env:
           WORKFLOW_DEFAULT_API_URL: ${{ github.event.inputs.api_url || vars.PROD_API_URL || 'https://workflow-studio-sandy.vercel.app' }}
-          WORKFLOW_DEFAULT_STUDIO_URL: ${{ github.event.inputs.studio_url || vars.PROD_STUDIO_URL || 'https://studio-workflow-wine.vercel.app' }}
+          WORKFLOW_DEFAULT_STUDIO_URL: ${{ github.event.inputs.studio_url || vars.PROD_STUDIO_URL || 'https://studio.rsharma.tech' }}
         run: |
           mkdir -p ../../dist/installers
           cargo deb --output ../../dist/installers/workflow-runner-linux-amd64.deb

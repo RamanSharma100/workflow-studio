@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { FaMoon, FaSun } from 'react-icons/fa';
+import { CONTACT_EMAIL } from '@/lib/constants';
 
 interface AuthShellProps {
   title?: string;
@@ -64,6 +65,15 @@ const AuthShell = ({ title, children, centered = false }: AuthShellProps) => {
         }`}>
         {children}
       </div>
+
+      <p className="mt-6 text-xs text-text-muted text-center">
+        Need help?{' '}
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          className="text-primary hover:underline font-medium">
+          {CONTACT_EMAIL}
+        </a>
+      </p>
     </div>
   );
 };

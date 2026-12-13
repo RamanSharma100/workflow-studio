@@ -1,5 +1,10 @@
-import { FaGithub } from 'react-icons/fa';
+import { FaEnvelope, FaGithub, FaRocket } from 'react-icons/fa';
 import useAuth from '@/hooks/useAuth';
+import {
+  CONTACT_EMAIL,
+  GITHUB_REPO_URL,
+  WAITLIST_PUBLIC_URL,
+} from '@/lib/constants';
 import { Button } from '@/shared/ui';
 
 export const CallToActionSection = () => {
@@ -24,7 +29,7 @@ export const CallToActionSection = () => {
                 Get Started Free
               </Button>
               <a
-                href="https://github.com/RamanSharma100/workflow-studio"
+                href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="px-6 py-3 rounded-xl border border-white/10 hover:border-white/20 bg-white/[0.03] text-xs sm:text-sm font-semibold text-gray-300 transition-all flex items-center justify-center gap-2 w-full sm:w-auto">
@@ -36,14 +41,40 @@ export const CallToActionSection = () => {
       </section>
 
       {/* FOOTER */}
-      <footer className="relative z-10 border-t border-white/[0.08] bg-[#05070a] py-6 sm:py-8 text-xs text-gray-500">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-          <div className="flex items-center gap-2 font-medium">
+      <footer className="relative z-10 border-t border-white/[0.08] bg-[#05070a] py-6 sm:py-8 text-xs text-gray-400">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div className="flex items-center gap-2 font-medium text-gray-300">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>Workflow Studio — Simple AI Computer Assistant</span>
+            <span>Workflow Studio &mdash; AI Computer &amp; Browser Automation</span>
           </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              className="inline-flex items-center gap-1.5 text-gray-300 hover:text-white transition-colors">
+              <FaEnvelope className="text-violet-400 text-xs" />
+              <span>{CONTACT_EMAIL}</span>
+            </a>
+            <a
+              href={WAITLIST_PUBLIC_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors">
+              <FaRocket className="text-cyan-400 text-xs" />
+              <span>Early Beta Waitlist</span>
+            </a>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors">
+              <FaGithub className="text-xs" />
+              <span>GitHub</span>
+            </a>
+          </div>
+
           <div className="text-gray-500">
-            &copy; 2026 Workflow Studio Inc. All rights reserved.
+            &copy; 2026 Workflow Studio. All rights reserved.
           </div>
         </div>
       </footer>
