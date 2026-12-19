@@ -26,6 +26,11 @@ impl Guard {
     pub fn validate_app(&self, app: &str) -> Result<(), String> {
         if self.allowed_bins.contains(app) {
             Ok(())
+        } else if app.to_ascii_lowercase().contains("python") {
+            Err(format!(
+                "binary not allowed: {}. Tip: use utility 'exportData' instead of python scripts to export scraped data to CSV/Excel.",
+                app
+            ))
         } else {
             Err(format!("binary not allowed: {}", app))
         }

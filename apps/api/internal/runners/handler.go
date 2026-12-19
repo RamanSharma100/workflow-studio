@@ -74,7 +74,7 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	ticker := time.NewTicker(10 * time.Minute) // send ping after every 10 min
+	ticker := time.NewTicker(25 * time.Second) // keep SSE alive under proxies and match runner heartbeat window
 	defer ticker.Stop()
 
 	for {

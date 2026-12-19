@@ -105,7 +105,8 @@ func (repo *Repository) FindActiveRunnerToken(
 		SELECT token_hash
 		FROM runners
 		WHERE name = $1
-		AND status = 'active'
+		AND active = true
+		AND revoked = false
 		`,
 		runnerID,
 	).Scan(&token)

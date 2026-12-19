@@ -77,6 +77,7 @@ export const WorkflowUtilityDomainSchema = WorkflowBaseStepSchema.extend({
       WorkflowConfigs.UtilDelay,
       WorkflowConfigs.UtilSetVar,
       WorkflowConfigs.UtilAssert,
+      WorkflowConfigs.UtilExportData,
     ])
     .default({} as any),
 }).strict();

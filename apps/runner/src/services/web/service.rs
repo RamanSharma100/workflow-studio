@@ -599,14 +599,24 @@ impl WebService {
 
                 let driver = self.get_driver(session_id.as_ref().unwrap()).await?;
 
-                let res = driver
-                    .execute(script, args)
-                    .await
-                    .map_err(|e| {
-                        OrchestratorError::Action(
-                            e.to_string(),
-                        )
-                    })?;
+                let trimmed = script.trim();
+                let has_explicit_return = trimmed.split(|c: char| !c.is_alphanumeric() && c != '_').any(|tok| tok == "return");
+                let exec_script = if !has_explicit_return && !trimmed.contains(';') {
+                    format!("return ({});", trimmed)
+                } else {
+                    script.to_string()
+                };
+
+                let res = match driver.execute(&exec_script, args.clone()).await {
+                    Ok(v) => v,
+                    Err(first_err) if exec_script != script => driver
+                        .execute(script, args)
+                        .await
+                        .map_err(|_| OrchestratorError::Action(first_err.to_string()))?,
+                    Err(e) => {
+                        return Err(OrchestratorError::Action(e.to_string()));
+                    }
+                };
 
                 Ok(res.json().clone())
             }

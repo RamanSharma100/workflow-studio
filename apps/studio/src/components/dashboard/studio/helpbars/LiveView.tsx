@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import useWorkflow from '@/hooks/useWorkflow';
+import { normalizeScreenshotSrc } from '@/utils';
 import { FaTv, FaChevronDown, FaChevronUp, FaExpand, FaTimes } from 'react-icons/fa';
 
 const LiveView = () => {
@@ -130,7 +131,7 @@ const LiveView = () => {
             {screenshot ? (
               <div className="w-full h-full flex flex-col justify-center items-center gap-1.5 overflow-hidden">
                 <img
-                  src={`data:image/png;base64,${screenshot}`}
+                  src={normalizeScreenshotSrc(screenshot)}
                   alt="Live Screen"
                   className="max-w-full max-h-[130px] rounded-lg shadow-md object-contain border border-border cursor-pointer hover:opacity-95 transition-opacity"
                   onClick={() => setIsZoomed(true)}
@@ -167,7 +168,7 @@ const LiveView = () => {
           </div>
           <div className="relative max-w-full max-h-[85vh]">
             <img
-              src={`data:image/png;base64,${screenshot}`}
+              src={normalizeScreenshotSrc(screenshot)}
               alt="Fullscreen Screen"
               className="max-w-full max-h-[80vh] rounded-2xl shadow-2xl object-contain border border-white/10"
             />

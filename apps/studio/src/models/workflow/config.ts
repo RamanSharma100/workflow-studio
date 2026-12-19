@@ -88,5 +88,10 @@ export const WorkflowConfigs = {
     expression: z.string().min(1).describe('JavaScript-like expression to evaluate (should return boolean)'),
     message: z.string().optional().describe('Error message to throw if assertion fails'),
   }).strict(),
+  UtilExportData: z.object({
+    dataVar: z.string().min(1).default('scraped_data').describe('Variable containing scraped data'),
+    filename: z.string().min(1).default('scraped_data').describe('Filename for exported data'),
+    format: z.enum(['csv', 'excel', 'xls', 'json']).default('csv').describe('Output file format'),
+  }).strict(),
 };
 

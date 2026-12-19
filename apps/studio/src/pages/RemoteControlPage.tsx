@@ -20,6 +20,7 @@ import {
   FiCpu,
 } from 'react-icons/fi';
 import { useWebRTCControl } from '../hooks/useWebRTCControl';
+import { API_FALLBACK_URL } from '@/lib/constants';
 
 export const RemoteControlPage: React.FC = () => {
   const { agentId: paramAgentId } = useParams<{ agentId?: string }>();
@@ -59,6 +60,9 @@ export const RemoteControlPage: React.FC = () => {
   } = useWebRTCControl({
     agentId: selectedAgentId,
     isInteractive,
+    apiUrl:
+      (import.meta.env.VITE_APP_BACKEND_URL as string | undefined)?.trim() ||
+      API_FALLBACK_URL,
   });
 
   const isLocalEnvironment = isSameMachine || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'));

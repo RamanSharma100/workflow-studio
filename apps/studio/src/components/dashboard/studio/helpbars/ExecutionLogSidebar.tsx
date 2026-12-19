@@ -9,6 +9,8 @@ import {
   FaArrowDown,
   FaFilter,
   FaPlay,
+  FaDownload,
+  FaTable,
 } from 'react-icons/fa';
 import clsx from 'clsx';
 
@@ -17,6 +19,7 @@ import useToast from '@/hooks/useToast';
 import type { ExecutionLogItem } from '@/types/flowstate';
 import { WorkflowService } from '@/services/workflow.service';
 import useAPI from '@/hooks/useAPI';
+import { triggerArtifactDownload } from '@/utils';
 
 // Typewriter component for individual log messages
 const TypewriterText = ({
@@ -60,7 +63,7 @@ const TypewriterText = ({
 
 const ExecutionLogSidebar = () => {
   const {
-    state: { executionLogs, workflow },
+    state: { executionLogs, executionArtifacts, streamStatus, workflow },
     dispatch,
   } = useWorkflow();
   const api = useAPI(true);
@@ -69,6 +72,7 @@ const ExecutionLogSidebar = () => {
   const [filterLevel, setFilterLevel] = useState<'all' | 'info' | 'success' | 'error'>('all');
   const [autoScroll, setAutoScroll] = useState(true);
   const [isCopied, setIsCopied] = useState(false);
+  const [expandedArtifactId, setExpandedArtifactId] = useState<string | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -102,6 +106,8 @@ const ExecutionLogSidebar = () => {
   };
 
   const handleRunWorkflow = async () => {
+    dispatch({ type: 'RESET_STEP_STATUSES' });
+    dispatch({ type: 'CLEAR_EXECUTION_ARTIFACTS' });
     dispatch({ type: 'CLEAR_EXECUTION_LOGS' });
     dispatch({
       type: 'ADD_EXECUTION_LOG',
@@ -245,6 +251,85 @@ const ExecutionLogSidebar = () => {
         </button>
       </div>
 
+      {/* Scraped Data & Export Files */}
+      {executionArtifacts.length > 0 && (
+        <div className="border-b border-gray-800 bg-emerald-950/20 px-3 py-2.5 space-y-2 max-h-56 overflow-y-auto">
+          <div className="flex items-center justify-between text-[10px] font-sans font-bold uppercase tracking-wider text-emerald-300">
+            <span className="flex items-center gap-1.5">
+              <FaDownload className="w-2.5 h-2.5" />
+              Scraped Files Ready ({executionArtifacts.length})
+            </span>
+          </div>
+          {executionArtifacts.map((artifact) => {
+            const previewRows = Array.isArray(artifact.rows)
+              ? (artifact.rows as Record<string, unknown>[]).slice(0, 5)
+              : [];
+            const isExpanded = expandedArtifactId === artifact.id;
+            return (
+              <div
+                key={artifact.id}
+                className="rounded-xl border border-emerald-500/30 bg-gray-900/80 p-2.5 space-y-2 font-sans">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-white truncate">
+                      {artifact.filename}
+                    </div>
+                    <div className="text-[10px] text-gray-400">
+                      {artifact.rowCount} {artifact.rowCount === 1 ? 'row' : 'rows'}
+                      {artifact.stepTitle ? ` • ${artifact.stepTitle}` : ''}
+                    </div>
+                  </div>
+                  {previewRows.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedArtifactId(isExpanded ? null : artifact.id)
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 cursor-pointer">
+                      <FaTable className="w-2.5 h-2.5 text-cyan-400" />
+                      {isExpanded ? 'Hide' : 'Preview'}
+                    </button>
+                  )}
+                </div>
+
+                {artifact.localPath && (
+                  <div className="text-[9px] text-emerald-400/80 font-mono truncate" title={artifact.localPath}>
+                    Saved on runner: {artifact.localPath}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => triggerArtifactDownload(artifact, 'csv')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer">
+                    <FaDownload className="w-2.5 h-2.5" /> CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerArtifactDownload(artifact, 'xls')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-violet-600 hover:bg-violet-500 text-white text-[10px] font-bold cursor-pointer">
+                    <FaDownload className="w-2.5 h-2.5" /> Excel (.xls)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerArtifactDownload(artifact, 'json')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-[10px] font-bold cursor-pointer">
+                    <FaDownload className="w-2.5 h-2.5" /> JSON
+                  </button>
+                </div>
+
+                {isExpanded && previewRows.length > 0 && (
+                  <pre className="mt-1 max-h-28 overflow-auto rounded-lg bg-black/50 p-2 text-[10px] font-mono text-gray-300 border border-gray-800">
+                    {JSON.stringify(previewRows, null, 2)}
+                  </pre>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Log Feed */}
       <div
         ref={scrollContainerRef}
@@ -308,8 +393,21 @@ const ExecutionLogSidebar = () => {
       <div className="px-4 py-2 bg-gray-900/80 border-t border-gray-800 flex items-center justify-between text-[10px] text-gray-500 font-sans">
         <span>Total Logs: {executionLogs.length}</span>
         <span className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-          n8n Stream Active
+          <span
+            className={clsx(
+              'w-1.5 h-1.5 rounded-full',
+              streamStatus === 'connected'
+                ? 'bg-emerald-400 animate-ping'
+                : streamStatus === 'polling'
+                  ? 'bg-amber-400 animate-pulse'
+                  : 'bg-cyan-400 animate-pulse',
+            )}
+          />
+          {streamStatus === 'connected'
+            ? 'Live Stream Active'
+            : streamStatus === 'polling'
+              ? 'Status Polling Fallback'
+              : 'Connecting Stream...'}
         </span>
       </div>
     </div>

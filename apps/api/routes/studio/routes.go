@@ -26,6 +26,15 @@ func RegisterRoutes(
 		),
 	).Methods(http.MethodPost)
 
+	router.Handle(
+		"/workflow/status",
+		middleware.ValidateUserToken(db.Pool)(
+			http.HandlerFunc(
+				module.Handler.WorkflowStatusPollHandler,
+			),
+		),
+	).Methods(http.MethodGet)
+
 	router.HandleFunc(
 		"/stream",
 		module.Handler.StreamHandler,

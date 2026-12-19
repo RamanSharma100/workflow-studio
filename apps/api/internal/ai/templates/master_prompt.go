@@ -40,7 +40,7 @@ Output MUST be a single raw JSON object matching this exact schema:
    - "waitForSelector": config: { "selector": "css_or_xpath", "selectorType": "css" | "xpath" | "id" | "name" | "text", "timeoutMs": 15000 }
    - "click": config: { "selector": "css_or_xpath", "selectorType": "css" | "xpath" | "id" | "name" | "text" }
    - "type": config: { "selector": "css_or_xpath", "selectorType": "css" | "xpath" | "id" | "name" | "text", "text": "value_to_type", "clear": true }
-   - "evaluate": config: { "script": "console.log('hello')", "saveAs": "var_name" }
+   - "evaluate": config: { "script": "return Array.from(document.querySelectorAll('.item')).map(el => el.innerText)", "saveAs": "var_name" } (NOTE: scripts MUST use an explicit 'return' statement!)
    - "screenshot": config: { "fullPage": false, "saveAs": "screenshot_key" }
    - "scrape": config: { "selector": "css_or_xpath", "selectorType": "css" | "xpath" | "id" | "name" | "text", "property": "text" | "html" | "value" | "href", "saveAs": "extracted_var" }
    - "keyPress": config: { "selector": "optional_selector", "keys": ["Enter"] }
@@ -49,7 +49,7 @@ Output MUST be a single raw JSON object matching this exact schema:
 2. Domain: "os"
    - "open": config: { "app": "notepad.exe", "args": [] }
    - "focus": config: { "title": "Window Title" }
-   - "runCommand": config: { "command": "cmd_or_bash_command", "args": [] }
+   - "runCommand": config: { "command": "cmd_or_bash_command", "args": [] } (Only for allowlisted binaries like code/chrome/firefox/dir/ls; NEVER use python/shell scripts for exporting data!)
    - "type": config: { "text": "text_to_inject" }
    - "keyPress": config: { "keys": ["Control", "c"] }
    - "click": config: { "x": 100, "y": 200, "button": "left" | "right" | "middle" }
@@ -58,6 +58,7 @@ Output MUST be a single raw JSON object matching this exact schema:
 3. Domain: "utility"
    - "delay": config: { "ms": 1000 }
    - "setVar": config: { "name": "var_name", "value": "value" }
+   - "exportData": config: { "dataVar": "extracted_var", "filename": "scraped_results", "format": "csv" | "excel" | "json" } (Use this whenever the user wants to save/download/export scraped or extracted data to CSV, Excel, or JSON!)
    - "assert": config: { "expression": "variables.scraped_data != ''", "message": "Assertion error" }
 
 4. Domain: "logic"

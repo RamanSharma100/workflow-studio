@@ -145,6 +145,58 @@ const UtilityDomainProperties = ({ step, onUpdate, variables = [] }: UtilityDoma
           />
         </div>
       )}
+
+      {/* Export Scraped Data */}
+      {action === 'exportData' && (
+        <div className="space-y-4">
+          {variables.length > 0 ? (
+            <PropertyItem
+              label="Source Variable"
+              type="select"
+              value={variables.includes(c.dataVar) ? c.dataVar : (c.dataVar ? 'custom' : '')}
+              onChange={(value) => {
+                if (value === 'custom') {
+                  onUpdate('config.dataVar', '');
+                } else {
+                  onUpdate('config.dataVar', value);
+                }
+              }}
+              options={[
+                { label: '-- Select Variable --', value: '' },
+                ...variables.map((v) => ({ label: v, value: v })),
+                { label: 'Enter custom variable...', value: 'custom' },
+              ]}
+            />
+          ) : null}
+          {(variables.length === 0 || c.dataVar === 'custom' || !variables.includes(c.dataVar)) && (
+            <PropertyItem
+              label="Variable Name"
+              type="text"
+              value={c.dataVar === 'custom' ? '' : c.dataVar || ''}
+              onChange={(value) => onUpdate('config.dataVar', value)}
+              placeholder="e.g. scraped_data or iphoneList"
+            />
+          )}
+          <PropertyItem
+            label="Output Filename"
+            type="text"
+            value={c.filename || ''}
+            onChange={(value) => onUpdate('config.filename', value)}
+            placeholder="e.g. scraped_results"
+          />
+          <PropertyItem
+            label="File Format"
+            type="select"
+            value={c.format || 'csv'}
+            onChange={(value) => onUpdate('config.format', value)}
+            options={[
+              { label: 'CSV (.csv)', value: 'csv' },
+              { label: 'Excel (.xls)', value: 'excel' },
+              { label: 'JSON (.json)', value: 'json' },
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 };

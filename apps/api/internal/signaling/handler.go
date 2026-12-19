@@ -5,10 +5,17 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"server/helpers/parsers"
 
 	"github.com/gorilla/websocket"
+)
+
+const (
+	wsWriteWait  = 10 * time.Second
+	wsPongWait   = 70 * time.Second
+	wsPingPeriod = 25 * time.Second
 )
 
 var upgrader = websocket.Upgrader{
@@ -60,14 +67,41 @@ func (h *Handler) SignalHandler(w http.ResponseWriter, r *http.Request) {
 
 	ch := make(chan []byte, 100)
 	h.hub.Register(clientID, remoteAddr, ch)
-	defer h.hub.Unregister(clientID)
+	defer h.hub.Unregister(clientID, ch)
 
 	fmt.Printf("WebRTC Signaling Client connected: %s (IP: %s)\n", clientID, remoteAddr)
 
+	conn.SetReadDeadline(time.Now().Add(wsPongWait))
+	conn.SetPongHandler(func(string) error {
+		conn.SetReadDeadline(time.Now().Add(wsPongWait))
+		return nil
+	})
+
+	done := make(chan struct{})
+	defer close(done)
+
 	go func() {
-		for msg := range ch {
-			if err := conn.WriteMessage(websocket.TextMessage, msg); err != nil {
-				break
+		pingTicker := time.NewTicker(wsPingPeriod)
+		defer pingTicker.Stop()
+
+		for {
+			select {
+			case msg, ok := <-ch:
+				conn.SetWriteDeadline(time.Now().Add(wsWriteWait))
+				if !ok {
+					_ = conn.WriteMessage(websocket.CloseMessage, []byte{})
+					return
+				}
+				if err := conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+					return
+				}
+			case <-pingTicker.C:
+				conn.SetWriteDeadline(time.Now().Add(wsWriteWait))
+				if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+					return
+				}
+			case <-done:
+				return
 			}
 		}
 	}()
