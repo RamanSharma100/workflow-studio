@@ -8,7 +8,6 @@ use serde_json::{json, Value};
 use enigo::{Enigo, Settings, Mouse, Button, Keyboard, Coordinate, InputResult, Direction, Key};
 
 pub struct OSService<E: CommandExecutor> {
-    pub enigo: Enigo,
     guard: Guard,
     pub executor: E,
 }
@@ -16,15 +15,19 @@ pub struct OSService<E: CommandExecutor> {
 impl<E: CommandExecutor> OSService<E> {
     pub fn new(executor: E) -> Self {
         OSService {
-            enigo: Enigo::new(&Settings::default()).expect("Failed to create Enigo"),
             guard: Guard::new(),
             executor,
         }
     }
 
-    fn click(&mut self, button: Button) -> InputResult<()> {
-        self.enigo.button(button, Direction::Press)?;
-        self.enigo.button(button, Direction::Release)?;
+    fn create_enigo() -> Result<Enigo, OrchestratorError> {
+        Enigo::new(&Settings::default())
+            .map_err(|e| OrchestratorError::Service(format!("Failed to initialize input controller: {}", e)))
+    }
+
+    fn click_with(enigo: &mut Enigo, button: Button) -> InputResult<()> {
+        enigo.button(button, Direction::Press)?;
+        enigo.button(button, Direction::Release)?;
 
         Ok(())
     }
@@ -84,7 +87,8 @@ impl<E: CommandExecutor> OSService<E> {
             },
             "type_text" | "type" => {
                 let text = step.config.get("text").and_then(|v| v.as_str()).ok_or_else(|| OrchestratorError::InvalidConfig("Missing text field".into()))?;
-                let _ = self.enigo.text(text);
+                let mut enigo = Self::create_enigo()?;
+                let _ = enigo.text(text);
                 Ok(json!({"ok": true}))
             },
             "mouse_click" | "click" => {
@@ -98,8 +102,9 @@ impl<E: CommandExecutor> OSService<E> {
                     _ => Button::Left,
                 };
                 
-                let _ = self.enigo.move_mouse(x as i32, y as i32, Coordinate::Abs);
-                let _ = self.click(button);
+                let mut enigo = Self::create_enigo()?;
+                let _ = enigo.move_mouse(x as i32, y as i32, Coordinate::Abs);
+                let _ = Self::click_with(&mut enigo, button);
                 Ok(json!({"ok": true}))
             },
             "keyPress" | "key_press" => {
@@ -131,12 +136,18 @@ impl<E: CommandExecutor> OSService<E> {
                     enigo_keys.push(key);
                 }
                 
-                for key in &enigo_keys {
-                    let _ = self.enigo.key(*key, Direction::Press);
+                {
+                    let mut enigo = Self::create_enigo()?;
+                    for key in &enigo_keys {
+                        let _ = enigo.key(*key, Direction::Press);
+                    }
                 }
                 sleep(Duration::from_millis(50)).await;
-                for key in enigo_keys.iter().rev() {
-                    let _ = self.enigo.key(*key, Direction::Release);
+                {
+                    let mut enigo = Self::create_enigo()?;
+                    for key in enigo_keys.iter().rev() {
+                        let _ = enigo.key(*key, Direction::Release);
+                    }
                 }
                 Ok(json!({"ok": true}))
             },
