@@ -43,8 +43,12 @@ impl RemoteControlService {
             self.runner_id
         );
 
+        let mut backoff_secs = 3u64;
+        let mut hinted_serverless = false;
+
         loop {
             println!("🌐 [Remote Control] Connecting runner to signaling hub: {}", ws_url);
+            let connect_started = std::time::Instant::now();
             match tokio_tungstenite::connect_async(&ws_url).await {
                 Ok((ws_stream, _)) => {
                     println!("✅ [Remote Control] Signaling WebSocket connected for runner {}", self.runner_id);
@@ -52,12 +56,31 @@ impl RemoteControlService {
 
                     let (tx, mut rx) = mpsc::channel::<Message>(100);
 
-                    // Writer task
+                    // Writer task + periodic WebSocket ping keepalive
                     let writer_handle = tokio::spawn(async move {
-                        while let Some(msg) = rx.recv().await {
-                            if let Err(e) = write.send(msg).await {
-                                eprintln!("❌ [Remote Control] WS Send error: {}", e);
-                                break;
+                        let mut ping_interval = tokio::time::interval(Duration::from_secs(25));
+                        ping_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                        ping_interval.tick().await;
+
+                        loop {
+                            tokio::select! {
+                                maybe_msg = rx.recv() => {
+                                    match maybe_msg {
+                                        Some(msg) => {
+                                            if let Err(e) = write.send(msg).await {
+                                                eprintln!("❌ [Remote Control] WS Send error: {}", e);
+                                                break;
+                                            }
+                                        }
+                                        None => break,
+                                    }
+                                }
+                                _ = ping_interval.tick() => {
+                                    if let Err(e) = write.send(Message::Ping(Vec::new())).await {
+                                        eprintln!("❌ [Remote Control] WS Ping error: {}", e);
+                                        break;
+                                    }
+                                }
                             }
                         }
                     });
@@ -112,6 +135,7 @@ impl RemoteControlService {
                     while let Some(msg_result) = read.next().await {
                         match msg_result {
                             Ok(Message::Text(text)) => {
+                                backoff_secs = 3;
                                 if let Ok(signal) = serde_json::from_str::<SignalPayload>(&text) {
                                     let sender = signal.from.clone().unwrap_or_default();
                                     match signal.msg_type.as_str() {
@@ -166,16 +190,27 @@ impl RemoteControlService {
                                     }
                                 }
                             }
+                            Ok(Message::Pong(_)) => {
+                                backoff_secs = 3;
+                            }
                             Ok(Message::Close(_)) => {
                                 println!("🔌 [Remote Control] WS closed by server");
                                 break;
                             }
                             Err(e) => {
                                 eprintln!("❌ [Remote Control] WS read error: {}", e);
+                                if !hinted_serverless && self.api_url.contains("vercel.app") && connect_started.elapsed() < Duration::from_secs(5) {
+                                    hinted_serverless = true;
+                                    eprintln!("ℹ️ [Remote Control] Note: Vercel serverless functions close persistent WebSockets immediately. Deploy apps/api on a Linux server/VPS for stable live remote control.");
+                                }
                                 break;
                             }
                             _ => {}
                         }
+                    }
+
+                    if connect_started.elapsed() >= Duration::from_secs(15) {
+                        backoff_secs = 3;
                     }
 
                     streaming_active.store(false, Ordering::Relaxed);
@@ -187,7 +222,8 @@ impl RemoteControlService {
                 }
             }
 
-            tokio::time::sleep(Duration::from_secs(3)).await;
+            tokio::time::sleep(Duration::from_secs(backoff_secs)).await;
+            backoff_secs = (backoff_secs * 2).min(30);
         }
     }
 }

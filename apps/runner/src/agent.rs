@@ -1,6 +1,7 @@
 use crate::services::{OSService, WebService};
 use crate::types::{RunReq, RunRes, OrchestratorError, WorkflowStep};
 use crate::executors::RealExecutor;
+use crate::utils::export::build_export_artifact;
 
 use axum::Json;
 use std::future::Future;
@@ -15,6 +16,7 @@ struct ExecutionContext<'a> {
     variables: serde_json::Map<String, Value>,
     web_service: &'a WebService,
     os_service: OSService<RealExecutor>,
+    http_client: reqwest::Client,
     api_url: String,
     token: String,
     runner_id: String,
@@ -47,12 +49,15 @@ impl<'a> ExecutionContext<'a> {
             self.send_log(&start_msg).await;
 
             if step.domain == "terminal" {
-                self.send_status(&step.id, "completed", None).await;
+                self.send_status(&step.id, "completed", None, Some("Step reached"), None, None).await;
             } else {
                 self.send_status(
                     &step.id,
                     "running",
                     start_screenshot,
+                    Some(&start_msg),
+                    None,
+                    None,
                 )
                 .await;
             }
@@ -113,6 +118,47 @@ impl<'a> ExecutionContext<'a> {
                             } else {
                                 Err(OrchestratorError::Action(msg.to_string()))
                             }
+                        }
+                        "exportData" | "export_data" | "exportCsv" | "exportExcel" | "saveFile" | "export" => {
+                            let data_var = step.config.get("dataVar")
+                                .or_else(|| step.config.get("data_var"))
+                                .or_else(|| step.config.get("sourceVar"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("scraped_data");
+
+                            let var_key = data_var.trim().strip_prefix("variables.").unwrap_or(data_var.trim());
+                            let data_val = self.variables.get(var_key)
+                                .cloned()
+                                .unwrap_or(Value::Null);
+
+                            if data_val.is_null() {
+                                return Err(OrchestratorError::Action(format!(
+                                    "Variable '{}' is empty or not found for export",
+                                    var_key
+                                )));
+                            }
+
+                            let default_fmt = match step.action.as_str() {
+                                "exportExcel" => "xls",
+                                "exportCsv" => "csv",
+                                _ => "csv",
+                            };
+                            let format = step.config.get("format")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or(default_fmt);
+                            let filename = step.config.get("filename")
+                                .and_then(|v| v.as_str())
+                                .filter(|s| !s.trim().is_empty())
+                                .unwrap_or(var_key);
+
+                            let (artifact, preview_rows) = build_export_artifact(&data_val, filename, format, true)
+                                .map_err(OrchestratorError::Action)?;
+
+                            Ok(json!({
+                                "ok": true,
+                                "artifact": artifact,
+                                "data": preview_rows,
+                            }))
                         }
                         _ => Err(OrchestratorError::UnknownAction(step.action.clone()))
                     }
@@ -255,10 +301,44 @@ impl<'a> ExecutionContext<'a> {
                     let comp_msg = format!("Step {} completed successfully", step.id);
                     self.send_log(&comp_msg).await;
 
+                    let mut step_data: Option<Value> = None;
+                    let mut step_artifact: Option<Value> = None;
+
+                    if step.domain == "utility"
+                        && matches!(
+                            step.action.as_str(),
+                            "exportData" | "export_data" | "exportCsv" | "exportExcel" | "saveFile" | "export"
+                        )
+                    {
+                        step_artifact = v.get("artifact").cloned();
+                        step_data = v.get("data").cloned();
+                    } else if step.domain == "web"
+                        && (step.action == "scrape" || step.action == "evaluate")
+                        && !v.is_null()
+                    {
+                        let save_key = var_name.unwrap_or("scraped_data");
+                        let source_data = if step.action == "scrape" {
+                            v.get("value").cloned().unwrap_or_else(|| v.clone())
+                        } else {
+                            v.clone()
+                        };
+                        if !source_data.is_null() {
+                            if let Ok((artifact, preview_rows)) =
+                                build_export_artifact(&source_data, save_key, "csv", false)
+                            {
+                                step_artifact = Some(artifact);
+                                step_data = Some(preview_rows);
+                            }
+                        }
+                    }
+
                     self.send_status(
                         &step.id,
                         "completed",
                         screenshot,
+                        Some(&comp_msg),
+                        step_data.as_ref(),
+                        step_artifact.as_ref(),
                     )
                     .await;
 
@@ -296,6 +376,9 @@ impl<'a> ExecutionContext<'a> {
                         &step.id,
                         "failed",
                         screenshot,
+                        Some(&fail_msg),
+                        None,
+                        None,
                     )
                     .await;
 
@@ -314,8 +397,10 @@ impl<'a> ExecutionContext<'a> {
         step_id: &str,
         status: &str,
         screenshot: Option<String>,
+        message: Option<&str>,
+        data: Option<&Value>,
+        artifact: Option<&Value>,
     ) {
-        let client = reqwest::Client::new();
         let url = format!(
             "{}/api/studio/workflow/status",
             self.api_url
@@ -329,25 +414,42 @@ impl<'a> ExecutionContext<'a> {
             "status": status,
         });
 
-        if let Some(s) = screenshot {
-            if let Some(obj) = payload.as_object_mut() {
+        if let Some(obj) = payload.as_object_mut() {
+            if let Some(msg) = message {
+                obj.insert("message".to_string(), json!(msg));
+            }
+            if let Some(s) = screenshot {
                 obj.insert("screenshot".to_string(), json!(s));
+            }
+            if let Some(d) = data {
+                obj.insert("data".to_string(), d.clone());
+            }
+            if let Some(a) = artifact {
+                obj.insert("artifact".to_string(), a.clone());
             }
         }
 
-        let _ = client
-            .post(url)
+        match self.http_client
+            .post(&url)
             .header(
                 "Authorization",
                 format!("Bearer {}", self.token),
             )
             .json(&payload)
             .send()
-            .await;
+            .await
+        {
+            Ok(resp) if !resp.status().is_success() => {
+                eprintln!("⚠️ Status update rejected ({}) for step {}", resp.status(), step_id);
+            }
+            Err(err) => {
+                eprintln!("⚠️ Failed sending status update for step {}: {}", step_id, err);
+            }
+            _ => {}
+        }
     }
 
     async fn send_log(&self, message: &str) {
-        let client = reqwest::Client::new();
         let url = format!("{}/api/logs", self.api_url);
 
         let payload = json!({
@@ -355,7 +457,7 @@ impl<'a> ExecutionContext<'a> {
             "message": message,
         });
 
-        let _ = client
+        let _ = self.http_client
             .post(url)
             .header("Authorization", format!("Bearer {}", self.token))
             .json(&payload)
@@ -404,10 +506,16 @@ pub async fn execute_workflow(
         variables = map;
     }
 
+    let http_client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
     let mut context = ExecutionContext {
         variables,
         web_service: &web_service,
         os_service,
+        http_client,
         api_url: api_url.to_string(),
         token: token.to_string(),
         runner_id: runner_id.to_string(),
@@ -417,13 +525,25 @@ pub async fn execute_workflow(
     };
 
     let mut ok = true;
+    let mut final_error: Option<String> = None;
     for step in req.workflow.steps.iter() {
         if let Err(e) = context.execute_step(step).await {
             eprintln!("Execution stopped due to error: {}", e);
+            final_error = Some(e.to_string());
             ok = false;
             break;
         }
     }
+
+    let summary_status = if ok { "completed" } else { "failed" };
+    let summary_msg = if ok {
+        "Workflow execution completed successfully".to_string()
+    } else {
+        format!("Workflow execution failed: {}", final_error.unwrap_or_else(|| "Unknown error".to_string()))
+    };
+    context
+        .send_status("__workflow__", summary_status, None, Some(&summary_msg), None, None)
+        .await;
 
     Json(RunRes {
         ok,

@@ -115,6 +115,13 @@ const ALL_NODES: NodeItemProps[] = [
     icon: <FaClock className="text-amber-400 w-3.5 h-3.5" />,
     category: 'utility',
   },
+  {
+    type: 'exportData',
+    label: 'Export Data',
+    desc: 'Save scraped data as CSV, Excel, or JSON',
+    icon: <FaDownload className="text-emerald-400 w-3.5 h-3.5" />,
+    category: 'utility',
+  },
 
   // LOGIC
   {

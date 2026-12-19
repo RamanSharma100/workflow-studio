@@ -25,14 +25,14 @@ func (h *Hub) Register(id string, ip string, ch chan []byte) {
 	h.ips[id] = cleanIP(ip)
 }
 
-func (h *Hub) Unregister(id string) {
+func (h *Hub) Unregister(id string, ch chan []byte) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if ch, exists := h.conns[id]; exists {
-		close(ch)
+	if existing, exists := h.conns[id]; exists && existing == ch {
+		close(existing)
 		delete(h.conns, id)
+		delete(h.ips, id)
 	}
-	delete(h.ips, id)
 }
 
 func (h *Hub) IsSameMachine(id1, id2 string) bool {
@@ -63,16 +63,6 @@ func (h *Hub) SendTo(targetID string, msg []byte) bool {
 
 	ch, exists := h.conns[targetID]
 	if !exists {
-		// Fallback: if single agent or matching prefix is connected
-		for id, connCh := range h.conns {
-			if id != "" && id != targetID {
-				select {
-				case connCh <- msg:
-					return true
-				default:
-				}
-			}
-		}
 		return false
 	}
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { API_FALLBACK_URL } from '@/lib/constants';
 
 export interface WebRTCControlConfig {
   agentId: string;
@@ -20,7 +21,12 @@ export interface AgentMetadata {
   runnerId?: string;
 }
 
-export const useWebRTCControl = ({ agentId, isInteractive = true, apiUrl = 'http://localhost:4000' }: WebRTCControlConfig) => {
+export const useWebRTCControl = ({
+  agentId,
+  isInteractive = true,
+  apiUrl = (import.meta.env.VITE_APP_BACKEND_URL as string | undefined)?.trim() ||
+    API_FALLBACK_URL,
+}: WebRTCControlConfig) => {
   const [connectionState, setConnectionState] = useState<ConnectionState>('idle');
   const [stats, setStats] = useState<LatencyStats>({ rtt: 18, fps: 25, packetsLost: 0 });
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -234,10 +240,22 @@ export const useWebRTCControl = ({ agentId, isInteractive = true, apiUrl = 'http
 
       ws.onerror = (e) => {
         console.warn('Signaling WebSocket encountered error:', e);
+        if (apiUrl.includes('vercel.app')) {
+          setError(
+            'Backend is on Vercel Serverless (which blocks WebSockets). Deploy apps/api to a persistent Linux VPS/container for live WebSocket screen control.',
+          );
+        } else {
+          setError('WebSocket connection error while connecting to signaling hub.');
+        }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         setConnectionState((prev) => (prev !== 'connected' ? 'disconnected' : prev));
+        if (!event.wasClean && apiUrl.includes('vercel.app')) {
+          setError(
+            'Signaling WebSocket closed unexpectedly (Vercel Serverless does not keep WebSockets open).',
+          );
+        }
       };
     } catch (e: any) {
       console.warn('WebSocket init exception:', e);

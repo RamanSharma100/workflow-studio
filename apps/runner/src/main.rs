@@ -170,6 +170,7 @@ async fn connect_to_sse(
 
     let mut missed_heartbeats = 0usize;
     let mut last_ping = std::time::Instant::now();
+    let mut backoff_secs = 2u64;
 
     loop {
         let stream_url = format!(
@@ -193,12 +194,12 @@ async fn connect_to_sse(
         while let Some(event) = stream.next().await {
             match event {
                 Ok(SSE::Event(ev)) => {
+                    last_ping = std::time::Instant::now();
+                    missed_heartbeats = 0;
+                    backoff_secs = 2;
 
                     if ev.event_type == "ping" {
-
                         println!("🏓 Ping received");
-
-                        last_ping = std::time::Instant::now();
 
                         let heartbeat_url = format!(
                             "{}/api/runner/heartbeat",
@@ -268,18 +269,17 @@ async fn connect_to_sse(
                     }
                 }
 
-                Ok(_) => {}
+                Ok(_) => {
+                    last_ping = std::time::Instant::now();
+                    missed_heartbeats = 0;
+                    backoff_secs = 2;
+                }
 
                 Err(err) => {
 
                     missed_heartbeats += 1;
 
                     eprintln!("❌ SSE error: {}", err);
-
-                    tokio::time::sleep(
-                        std::time::Duration::from_secs(5)
-                    )
-                    .await;
 
                     if err
                         .to_string()
@@ -362,12 +362,13 @@ async fn connect_to_sse(
             }
         }
 
-        println!("🔄 Reconnecting to SSE in 5 seconds...");
+        println!("🔄 Reconnecting to SSE in {} seconds...", backoff_secs);
 
         tokio::time::sleep(
-            std::time::Duration::from_secs(5)
+            std::time::Duration::from_secs(backoff_secs)
         )
         .await;
+        backoff_secs = (backoff_secs * 2).min(30);
     }
 }
 

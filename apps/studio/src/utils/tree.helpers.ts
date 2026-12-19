@@ -16,7 +16,7 @@ export class TreeArrayHelpers {
       if (node.children) {
         const childPath = TreeArrayHelpers.findIndexRecursive(
           node.children,
-          node.id,
+          currentId,
         );
         if (childPath.length > 0) {
           path.push(i);
@@ -218,5 +218,19 @@ export class TreeArrayHelpers {
       }
       return node;
     });
+  };
+
+  static resetStatuses = <
+    T extends { status?: string; children?: T[] },
+  >(
+    nodes: T[],
+  ): T[] => {
+    return nodes.map((node) => ({
+      ...node,
+      status: 'idle',
+      ...(node.children
+        ? { children: TreeArrayHelpers.resetStatuses(node.children) }
+        : {}),
+    }));
   };
 }

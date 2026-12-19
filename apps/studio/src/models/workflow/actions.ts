@@ -22,7 +22,7 @@ const WorkflowOsAction = z.enum([
   'click',
   'wait',
 ]);
-const WorkflowUtilityAction = z.enum(['delay', 'setVar', 'assert']);
+const WorkflowUtilityAction = z.enum(['delay', 'setVar', 'assert', 'exportData']);
 const WorkflowLogicAction = z.enum(['if', 'loop']);
 
 export const WorkflowActions = {

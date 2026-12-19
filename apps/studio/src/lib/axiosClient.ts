@@ -1,9 +1,16 @@
 import axios from 'axios';
+import { API_FALLBACK_URL } from '@/lib/constants';
+
+const backendBase = (
+  (import.meta.env.VITE_APP_BACKEND_URL as string | undefined)?.trim() ||
+  API_FALLBACK_URL
+).replace(/\/+$/, '');
+const backendPrefix =
+  (import.meta.env.VITE_APP_BACKEND_URL_PREFIX as string | undefined)?.trim() ||
+  '/api';
 
 export const axiosClient = axios.create({
-  baseURL:
-    import.meta.env.VITE_APP_BACKEND_URL +
-    import.meta.env.VITE_APP_BACKEND_URL_PREFIX,
+  baseURL: `${backendBase}${backendPrefix}`,
   headers: {
     'Content-Type': 'application/json',
   },

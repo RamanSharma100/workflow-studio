@@ -11,6 +11,22 @@ export type ExecutionLogItem = {
   message: string;
 };
 
+export type ExecutionArtifactItem = {
+  id: string;
+  stepId: string;
+  stepTitle?: string;
+  filename: string;
+  format: 'csv' | 'xls' | 'xlsx' | 'excel' | 'json';
+  mimeType?: string;
+  content?: string;
+  rows?: unknown;
+  rowCount: number;
+  localPath?: string;
+  timestamp: string;
+};
+
+export type StreamConnectionStatus = 'connecting' | 'connected' | 'polling';
+
 export type GraphSnapshot = {
   steps: WorkflowStep[];
   edges: FlowEdge[];
@@ -23,6 +39,8 @@ export type FlowState = {
   history: GraphSnapshot[];
   historyIndex: number;
   executionLogs: ExecutionLogItem[];
+  executionArtifacts: ExecutionArtifactItem[];
+  streamStatus: StreamConnectionStatus;
 };
 
 export type FlowAction =
@@ -49,6 +67,10 @@ export type FlowAction =
   | { type: 'SET_SCREENSHOT'; payload: string | null }
   | { type: 'ADD_EXECUTION_LOG'; payload: ExecutionLogItem }
   | { type: 'CLEAR_EXECUTION_LOGS' }
+  | { type: 'ADD_EXECUTION_ARTIFACT'; payload: ExecutionArtifactItem }
+  | { type: 'CLEAR_EXECUTION_ARTIFACTS' }
+  | { type: 'SET_STREAM_STATUS'; payload: StreamConnectionStatus }
+  | { type: 'RESET_STEP_STATUSES' }
   | { type: 'UNDO' }
   | { type: 'REDO' }
   | { type: 'REMOVE_EDGE'; payload: string }

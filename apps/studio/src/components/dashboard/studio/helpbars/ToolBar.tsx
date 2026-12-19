@@ -68,24 +68,11 @@ const Toolbar = ({ onOpenProperties }: ToolbarProps) => {
     },
   });
 
-  const clearStatuses = (stepsList: any[]): any[] => {
-    return stepsList.map((step) => ({
-      ...step,
-      status: undefined,
-    }));
-  };
-
   const handleRun = async () => {
-    dispatch({ type: 'SET_SCREENSHOT', payload: null });
-    if (workflow.steps && workflow.steps.length > 0) {
-      dispatch({
-        type: 'UPDATE_GRAPH',
-        payload: {
-          steps: clearStatuses(workflow.steps),
-          edges: (workflow as any).edges || [],
-        },
-      });
-    }
+    dispatch({ type: 'RESET_STEP_STATUSES' });
+    dispatch({ type: 'CLEAR_EXECUTION_ARTIFACTS' });
+    dispatch({ type: 'CLEAR_EXECUTION_LOGS' });
+    window.dispatchEvent(new CustomEvent('open-execution-logs'));
     try {
       await WorkflowService.run(api, workflow, toast);
     } catch (error: any) {

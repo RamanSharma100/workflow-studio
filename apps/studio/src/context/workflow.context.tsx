@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { WorkflowContext } from './contexts';
 import { type Workflow } from '@/models/workflow';
 import { type WorkflowData } from '@/services/workflow.service';
-import { treeToGraph } from '@/utils';
+import { TreeArrayHelpers, treeToGraph } from '@/utils';
 
 const getInitialState = (workflowData?: WorkflowData): FlowState => {
   const dataObj = Array.isArray(workflowData?.data)
@@ -37,6 +37,8 @@ const getInitialState = (workflowData?: WorkflowData): FlowState => {
     history: [initialSnapshot],
     historyIndex: 0,
     executionLogs: [],
+    executionArtifacts: [],
+    streamStatus: 'connecting',
   };
 };
 
@@ -192,6 +194,37 @@ const reducer = (state: FlowState, action: FlowAction): FlowState => {
 
     case 'CLEAR_EXECUTION_LOGS':
       return { ...state, executionLogs: [] };
+
+    case 'ADD_EXECUTION_ARTIFACT': {
+      const existingIdx = state.executionArtifacts.findIndex(
+        (a) =>
+          a.stepId === action.payload.stepId &&
+          a.filename === action.payload.filename,
+      );
+      const nextArtifacts = [...state.executionArtifacts];
+      if (existingIdx >= 0) {
+        nextArtifacts[existingIdx] = action.payload;
+      } else {
+        nextArtifacts.push(action.payload);
+      }
+      return { ...state, executionArtifacts: nextArtifacts };
+    }
+
+    case 'CLEAR_EXECUTION_ARTIFACTS':
+      return { ...state, executionArtifacts: [] };
+
+    case 'SET_STREAM_STATUS':
+      return { ...state, streamStatus: action.payload };
+
+    case 'RESET_STEP_STATUSES':
+      return {
+        ...state,
+        screenshot: null,
+        workflow: {
+          ...state.workflow,
+          steps: TreeArrayHelpers.resetStatuses(state.workflow.steps || []),
+        },
+      };
 
     default:
       return state;

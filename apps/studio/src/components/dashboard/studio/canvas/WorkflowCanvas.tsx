@@ -161,6 +161,13 @@ const STEP_OPTIONS = [
     icon: <FaClock className="text-amber-400 w-4 h-4" />,
   },
   {
+    category: 'utility',
+    type: 'exportData',
+    label: 'Export Data',
+    desc: 'Export scraped variable to CSV, Excel, or JSON',
+    icon: <FaDownload className="text-emerald-400 w-4 h-4" />,
+  },
+  {
     category: 'logic',
     type: 'if',
     label: 'Condition (If/Else)',

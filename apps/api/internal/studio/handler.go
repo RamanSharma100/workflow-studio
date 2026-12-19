@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
+	"time"
 )
 
 type Handler struct {
@@ -52,6 +54,29 @@ func (h *Handler) WorkflowStatusHandler(
 	w.Write([]byte(`{"success":true}`))
 }
 
+func (h *Handler) WorkflowStatusPollHandler(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	workflowID := r.URL.Query().Get("workflow_id")
+	afterStr := r.URL.Query().Get("after")
+
+	var afterID int64
+	if afterStr != "" {
+		if parsed, err := strconv.ParseInt(afterStr, 10, 64); err == nil {
+			afterID = parsed
+		}
+	}
+
+	events := h.service.GetStatusesSince(workflowID, afterID)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"events": events,
+	})
+}
+
 func (h *Handler) StreamHandler(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -88,6 +113,8 @@ func (h *Handler) StreamHandler(
 
 	flusher.Flush()
 	ctx := r.Context()
+	keepalive := time.NewTicker(25 * time.Second)
+	defer keepalive.Stop()
 
 	for {
 		select {
@@ -108,6 +135,10 @@ func (h *Handler) StreamHandler(
 				msg,
 			)
 
+			flusher.Flush()
+
+		case <-keepalive.C:
+			fmt.Fprintf(w, "event: ping\ndata: {}\n\n")
 			flusher.Flush()
 
 		case <-ctx.Done():
