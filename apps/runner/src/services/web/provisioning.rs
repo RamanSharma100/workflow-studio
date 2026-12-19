@@ -323,7 +323,7 @@ impl ChromiumProvisioner {
 
     async fn make_executable(
         &self,
-        _path: String,
+        #[cfg_attr(not(unix), allow(unused_variables))] path: String,
     ) -> Result<(), OrchestratorError> {
         #[cfg(unix)]
         {

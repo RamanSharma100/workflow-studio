@@ -88,9 +88,6 @@ impl RemoteControlService {
                     // Active streaming state
                     let streaming_active = Arc::new(AtomicBool::new(false));
                     let active_target_user = Arc::new(Mutex::new(Option::<String>::None));
-                    let enigo_mutex = Arc::new(Mutex::new(
-                        Enigo::new(&Settings::default()).ok()
-                    ));
 
                     // Screen streamer background task
                     let stream_active_clone = Arc::clone(&streaming_active);
@@ -176,12 +173,12 @@ impl RemoteControlService {
                                         }
                                         "input" => {
                                             if let Some(event_payload) = signal.payload {
-                                                handle_input_event(&enigo_mutex, event_payload).await;
+                                                handle_input_event(event_payload);
                                             }
                                         }
                                         "mouse_event" | "key_event" | "system_action" => {
                                             if let Some(event_payload) = signal.payload {
-                                                handle_input_event(&enigo_mutex, event_payload).await;
+                                                handle_input_event(event_payload);
                                             }
                                         }
                                         _ => {
@@ -259,11 +256,10 @@ fn capture_desktop_frame() -> Option<(String, u32, u32)> {
     Some((data_uri, width, height))
 }
 
-async fn handle_input_event(enigo_mutex: &Arc<Mutex<Option<Enigo>>>, event: Value) {
-    let mut lock = enigo_mutex.lock().await;
-    let enigo = match lock.as_mut() {
-        Some(e) => e,
-        None => return,
+fn handle_input_event(event: Value) {
+    let mut enigo = match Enigo::new(&Settings::default()) {
+        Ok(e) => e,
+        Err(_) => return,
     };
 
     let action = event.get("action").and_then(|v| v.as_str()).unwrap_or("");
