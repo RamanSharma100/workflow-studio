@@ -123,6 +123,42 @@ func (repo *Repository) FindActiveRunnerToken(
 	return token, nil
 }
 
+func (repo *Repository) FindFreshRunnerToken(
+	ctx context.Context,
+	runnerID string,
+	since time.Time,
+) (string, error) {
+	if repo.db == nil || runnerID == "" {
+		return "", nil
+	}
+
+	var token string
+	err := repo.db.QueryRow(
+		ctx,
+		`
+		SELECT token_hash
+		FROM runners
+		WHERE name = $1
+		  AND active = true
+		  AND revoked = false
+		  AND updated_at >= $2
+		  AND expires_at > NOW()
+		LIMIT 1
+		`,
+		runnerID,
+		since,
+	).Scan(&token)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		return "", err
+	}
+
+	return token, nil
+}
+
 func (repo *Repository) CreateRunner(
 	ctx context.Context,
 	runnerID string,

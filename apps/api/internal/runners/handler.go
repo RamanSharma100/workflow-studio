@@ -236,39 +236,65 @@ func (h *Handler) Init(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	select {
-	case response := <-ch:
+	lookupID := runnerID
+	if lookupID == "" {
+		lookupID = tempID
+	}
+	initStartedAt := time.Now().Add(-30 * time.Second)
+	pollTicker := time.NewTicker(2 * time.Second)
+	defer pollTicker.Stop()
+	timeoutTimer := time.NewTimer(60 * time.Minute)
+	defer timeoutTimer.Stop()
+	ctx := r.Context()
+
+	emitAuthSuccess := func(tok string) {
+		eventName := "registered"
 		if runnerID != "" {
-			fmt.Fprintf(
-				w,
-				"event: logged_in\ndata: %s\n\n",
-				response,
-			)
-
-			DeleteTempRunner(runnerID)
-
-		} else {
-			fmt.Fprintf(
-				w,
-				"event: registered\ndata: %s\n\n",
-				response,
-			)
-
-			DeleteTempRunner(tempID)
+			eventName = "logged_in"
 		}
-
+		payload := fmt.Sprintf(`{"runner_id":"%s","token":"%s"}`, lookupID, tok)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", eventName, payload)
 		flusher.Flush()
+		DeleteTempRunner(lookupID)
+	}
 
-	case <-time.After(60 * time.Minute):
-		fmt.Fprintf(w, "event: timeout\ndata: {}\n\n")
+	for {
+		select {
+		case response := <-ch:
+			if runnerID != "" {
+				fmt.Fprintf(
+					w,
+					"event: logged_in\ndata: %s\n\n",
+					response,
+				)
+				DeleteTempRunner(runnerID)
+			} else {
+				fmt.Fprintf(
+					w,
+					"event: registered\ndata: %s\n\n",
+					response,
+				)
+				DeleteTempRunner(tempID)
+			}
+			flusher.Flush()
+			return
 
-		if runnerID != "" {
-			DeleteTempRunner(runnerID)
-		} else {
-			DeleteTempRunner(tempID)
+		case <-pollTicker.C:
+			if freshToken, err := h.service.respository.FindFreshRunnerToken(ctx, lookupID, initStartedAt); err == nil && freshToken != "" {
+				emitAuthSuccess(freshToken)
+				return
+			}
+
+		case <-timeoutTimer.C:
+			fmt.Fprintf(w, "event: timeout\ndata: {}\n\n")
+			DeleteTempRunner(lookupID)
+			flusher.Flush()
+			return
+
+		case <-ctx.Done():
+			DeleteTempRunner(lookupID)
+			return
 		}
-
-		flusher.Flush()
 	}
 }
 
