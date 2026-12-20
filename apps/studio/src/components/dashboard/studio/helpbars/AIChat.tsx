@@ -262,14 +262,14 @@ const AIChat = () => {
         }
       }
     } catch {
-      toast.error('AI Assistant is offline. Please check the Go API server.');
+      toast.error('AI Copilot is temporarily unavailable. Please try again.');
       setMessages((prev) => [
         ...prev,
         {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
           content:
-            '⚠️ Failed to connect to Gemini AI API. Please verify GEMINI_API_KEY in apps/api/.env and ensure the backend server is running.',
+            '⚠️ AI Copilot could not complete that request right now. Please try again in a moment.',
         },
       ]);
     } finally {
@@ -291,7 +291,7 @@ const AIChat = () => {
               {workflow?.name ? `${workflow.name}` : 'Workflow AI Copilot'}
             </h3>
             <p className="text-[10px] text-text-muted">
-              {workflow?.name ? 'Active Copilot Session' : 'Powered by Gemini 3.6 Flash'}
+              {workflow?.name ? 'Active Copilot Session' : 'Powered by Gemini AI'}
             </p>
           </div>
         </div>
