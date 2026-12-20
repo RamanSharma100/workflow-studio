@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes, Outlet } from 'react-router-dom';
 
-import { DashboardLayout } from './components';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ErrorBoundary, NotFound } from './components/errors';
+
+const DashboardLayout = lazy(() => import('./components/layouts/DashboardLayout'));
 
 const Home = lazy(() => import('./pages/Home'));
 const Login = lazy(() => import('./pages/Login'));
@@ -136,10 +137,19 @@ const renderRoutes = (routes: RouteConfig[], basePath = '') => {
   });
 };
 
+const PageFallback = () => (
+  <div className="min-h-screen w-full flex items-center justify-center bg-bg text-text-muted text-xs font-medium">
+    <div className="flex items-center gap-2.5">
+      <span className="h-4 w-4 rounded-full border-2 border-violet-500 border-t-transparent animate-spin" />
+      <span>Loading...</span>
+    </div>
+  </div>
+);
+
 const AppRouter = () => {
   return (
     <ErrorBoundary>
-      <Suspense fallback={<div>Loading...</div>}>
+      <Suspense fallback={<PageFallback />}>
         <Routes>{renderRoutes(appRoutes)}</Routes>
       </Suspense>
     </ErrorBoundary>
