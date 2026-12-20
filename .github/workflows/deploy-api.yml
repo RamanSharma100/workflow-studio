@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-api-ec2
+  group: deploy-api
   cancel-in-progress: false
 
 jobs:
@@ -30,16 +30,64 @@ jobs:
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o workflow-api-server .
 
-      - name: Deploy binary and restart systemd service
+      - name: Write .env, configure systemd service, and restart API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABSE_JWKS_URL: ${{ secrets.SUPABSE_JWKS_URL }}
+          SUPABASE_API_KEY: ${{ secrets.SUPABASE_API_KEY }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_JWT_SECRET: ${{ secrets.SUPABASE_JWT_SECRET }}
+          SUPABASE_JWT_EXPIRATION: ${{ secrets.SUPABASE_JWT_EXPIRATION }}
+          RUNNER_JWT_SECRET: ${{ secrets.RUNNER_JWT_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          API_PORT: ${{ secrets.API_PORT || vars.API_PORT || '8080' }}
         run: |
           sudo mkdir -p /opt/workflow-studio-api
+
+          JWKS_URL="${SUPABSE_JWKS_URL:-${SUPABASE_URL}/auth/v1/keys}"
+          JWT_EXP="${SUPABASE_JWT_EXPIRATION:-3600}"
+
+          sudo tee /opt/workflow-studio-api/.env > /dev/null <<EOF
+          PORT=${API_PORT}
+          SUPABASE_URL=${SUPABASE_URL}
+          SUPABSE_JWKS_URL=${JWKS_URL}
+          SUPABASE_API_KEY=${SUPABASE_API_KEY}
+          DATABASE_PASSWORD=${DATABASE_PASSWORD}
+          DATABASE_URL=${DATABASE_URL}
+          SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET}
+          SUPABASE_JWT_EXPIRATION=${JWT_EXP}
+          RUNNER_JWT_SECRET=${RUNNER_JWT_SECRET}
+          GEMINI_API_KEY=${GEMINI_API_KEY}
+          EOF
+          sudo chmod 600 /opt/workflow-studio-api/.env
+
+          sudo tee /etc/systemd/system/workflow-studio-api.service > /dev/null <<'EOF'
+          [Unit]
+          Description=Workflow Studio Go API
+          After=network.target
+
+          [Service]
+          Type=simple
+          WorkingDirectory=/opt/workflow-studio-api
+          EnvironmentFile=/opt/workflow-studio-api/.env
+          ExecStart=/opt/workflow-studio-api/server
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+
           sudo install -m 0755 apps/api/workflow-api-server /opt/workflow-studio-api/server.new
           sudo mv -f /opt/workflow-studio-api/server.new /opt/workflow-studio-api/server
+          sudo systemctl daemon-reload
+          sudo systemctl enable workflow-studio-api
           sudo systemctl restart workflow-studio-api
 
       - name: Verify /health endpoint
         run: |
-          PORT_VAL="${{ vars.API_PORT || '8080' }}"
+          PORT_VAL="${{ secrets.API_PORT || vars.API_PORT || '8080' }}"
           for i in $(seq 1 15); do
             if curl -fsS "http://127.0.0.1:${PORT_VAL}/health" | grep -qx "OK"; then
               echo "Go API is healthy on port ${PORT_VAL}"
