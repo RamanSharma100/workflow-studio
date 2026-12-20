@@ -10,13 +10,16 @@ import {
   FaThumbsUp,
   FaThumbsDown,
   FaComment,
+  FaWrench,
+  FaSyncAlt,
+  FaQuestionCircle,
 } from 'react-icons/fa';
 import clsx from 'clsx';
 import useWorkflow from '@/hooks/useWorkflow';
 import useToast from '@/hooks/useToast';
 import useAPI from '@/hooks/useAPI';
 import { PRESET_PROMPTS } from '@/data/templates';
-import { AIService } from '@/services/ai.service';
+import { AIService, type ChatMode } from '@/services/ai.service';
 import {
   appendGraphSteps,
   computeStepDiff,
@@ -34,6 +37,8 @@ type Message = {
   content: string;
   isAction?: boolean;
   diffSummary?: StepDiff;
+  followUpQuestions?: string[];
+  needsClarification?: boolean;
   feedback?: 'like' | 'dislike';
   userComment?: string;
 };
@@ -51,10 +56,15 @@ const AIChat = () => {
   const {
     state: {
       workflow,
+      executionLogs,
     },
     dispatch,
   } = useWorkflow();
   const steps = workflow?.steps || [];
+  const recentErrorLogs = (executionLogs || [])
+    .filter((log) => log.level === 'error')
+    .slice(-5)
+    .map((log) => log.message);
   const workflowId = workflow?.id || 'default';
   const storageKey = `workflow-studio:chat:${workflowId}`;
 
@@ -77,10 +87,11 @@ const AIChat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [showTemplates, setShowTemplates] = useState(false);
-  const [targetMode, setTargetMode] = useState<'replace' | 'append'>('replace');
+  const [targetMode, setTargetMode] = useState<ChatMode>('replace');
   const [commentMap, setCommentMap] = useState<Record<string, string>>({});
   const [showCommentInput, setShowCommentInput] = useState<Record<string, boolean>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Persist messages to localStorage whenever messages update
   useEffect(() => {
@@ -129,14 +140,23 @@ const AIChat = () => {
     toast.info('Chat history cleared');
   };
 
-  const sendPrompt = async (promptText: string) => {
+  const sendPrompt = async (promptText: string, modeOverride?: ChatMode) => {
     if (!promptText.trim() || isLoading) return;
+
+    const effectiveMode = modeOverride ?? targetMode;
+    if (modeOverride && modeOverride !== targetMode) {
+      setTargetMode(modeOverride);
+    }
 
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
       content: promptText,
     };
+
+    const historyPayload = messages
+      .slice(-10)
+      .map(({ role, content }) => ({ role, content }));
 
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
@@ -145,13 +165,25 @@ const AIChat = () => {
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 150));
-      setStatusMessage('Contacting Gemini 3.6 Flash API...');
+      setStatusMessage('Contacting Gemini Copilot...');
 
-      const rawResponse = await AIService.chat(api, promptText, {
-        name: workflow?.name,
-        steps: steps,
-        variables: workflow?.variables,
-      });
+      const rawResponse = await AIService.chat(
+        api,
+        promptText,
+        {
+          name: workflow?.name,
+          steps: steps,
+          variables: workflow?.variables,
+        },
+        {
+          mode: effectiveMode,
+          history: historyPayload,
+          executionErrors:
+            effectiveMode === 'update' || recentErrorLogs.length > 0
+              ? recentErrorLogs
+              : undefined,
+        },
+      );
       const resData = parseAIChatResponse(rawResponse);
 
       setStatusMessage('Formatting automation step graph...');
@@ -173,23 +205,15 @@ const AIChat = () => {
         content: resData.content || 'Generated automation steps!',
         isAction: resData.hasAction,
         diffSummary: stepsList.length > 0 ? diffSummary : undefined,
+        followUpQuestions: resData.followUpQuestions,
+        needsClarification: resData.needsClarification,
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
 
       if (formattedSteps.length > 0) {
         setStatusMessage('Applying node updates to canvas...');
-        if (targetMode === 'replace') {
-          const { steps: newSteps, edges: newEdges } = treeToGraph(
-            formattedSteps,
-            [],
-          );
-          dispatch({
-            type: 'UPDATE_GRAPH',
-            payload: { steps: newSteps, edges: newEdges },
-          });
-          toast.success(`✨ Replaced canvas with ${newSteps.length}-node workflow!`);
-        } else {
+        if (effectiveMode === 'append') {
           const { steps: newSteps, edges: newEdges } = appendGraphSteps(
             steps,
             (workflow as any).edges || [],
@@ -200,6 +224,20 @@ const AIChat = () => {
             payload: { steps: newSteps, edges: newEdges },
           });
           toast.success(`✨ Appended ${formattedSteps.length} nodes to current workflow!`);
+        } else {
+          const { steps: newSteps, edges: newEdges } = treeToGraph(
+            formattedSteps,
+            [],
+          );
+          dispatch({
+            type: 'UPDATE_GRAPH',
+            payload: { steps: newSteps, edges: newEdges },
+          });
+          toast.success(
+            effectiveMode === 'update'
+              ? `✨ Updated current workflow (${newSteps.length} nodes)!`
+              : `✨ Replaced canvas with ${newSteps.length}-node workflow!`,
+          );
         }
       }
     } catch {
@@ -297,6 +335,34 @@ const AIChat = () => {
                 </div>
               )}
 
+              {/* Follow-up Questions / Next Steps (Claude-style) */}
+              {msg.role === 'assistant' &&
+                msg.followUpQuestions &&
+                msg.followUpQuestions.length > 0 && (
+                  <div className="mt-1 p-2.5 rounded-xl bg-bg/60 border border-border/70 space-y-2">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-400">
+                      <FaQuestionCircle className="w-3 h-3" />
+                      <span>
+                        {msg.needsClarification
+                          ? 'Clarifying Questions'
+                          : 'Suggested Follow-ups'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {msg.followUpQuestions.map((question, idx) => (
+                        <button
+                          key={`${msg.id}-fq-${idx}`}
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => sendPrompt(question)}
+                          className="text-left px-2.5 py-1.5 rounded-lg bg-surface hover:bg-violet-500/15 border border-border hover:border-violet-500/40 text-[11px] text-text transition-all cursor-pointer">
+                          {question}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
               {/* Persistent Feedback Controls & Badges */}
               {msg.role === 'assistant' && (
                 <div className="mt-1 pt-2 border-t border-border/40 flex flex-col gap-1.5 w-full text-text-muted">
@@ -387,34 +453,81 @@ const AIChat = () => {
         )}
       </div>
 
+      {/* AI Quick Repair / Loop Actions */}
+      {(recentErrorLogs.length > 0 || steps.length > 2) && (
+        <div className="px-4 py-2 border-t border-border/50 bg-bg/80 flex flex-wrap items-center gap-1.5">
+          {recentErrorLogs.length > 0 && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() =>
+                sendPrompt(
+                  'Fix the execution errors in the current workflow and update the broken steps.',
+                  'update',
+                )
+              }
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-[10px] font-bold text-red-400 transition-all cursor-pointer">
+              <FaWrench className="w-2.5 h-2.5" />
+              <span>Fix {recentErrorLogs.length} Error{recentErrorLogs.length > 1 ? 's' : ''} with AI</span>
+            </button>
+          )}
+          {steps.length > 2 && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() =>
+                sendPrompt(
+                  'Update the current workflow to add a pagination loop (logic.loop) where needed so it handles multiple pages cleanly.',
+                  'update',
+                )
+              }
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 text-[10px] font-bold text-violet-400 transition-all cursor-pointer">
+              <FaSyncAlt className="w-2.5 h-2.5" />
+              <span>Add Pagination Loop</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Target Canvas Mode Selector */}
-      <div className="px-4 py-2 border-t border-border/50 bg-bg/70 flex items-center justify-between">
-        <span className="text-[11px] font-bold text-text-muted flex items-center gap-1.5">
+      <div className="px-4 py-2 border-t border-border/50 bg-bg/70 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-text-muted flex items-center gap-1.5 shrink-0">
           <FaLayerGroup className="w-3 h-3 text-violet-500" />
-          Canvas Target Mode:
+          Mode:
         </span>
         <div className="flex items-center gap-1 bg-surface p-1 rounded-xl border border-border">
           <button
             type="button"
             onClick={() => setTargetMode('replace')}
             className={clsx(
-              'px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer',
+              'px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer',
               targetMode === 'replace'
                 ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-text-muted hover:text-text',
             )}>
-            Replace Canvas
+            Replace
           </button>
           <button
             type="button"
             onClick={() => setTargetMode('append')}
             className={clsx(
-              'px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer',
+              'px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer',
               targetMode === 'append'
                 ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-text-muted hover:text-text',
             )}>
-            Append Steps
+            Append
+          </button>
+          <button
+            type="button"
+            onClick={() => setTargetMode('update')}
+            className={clsx(
+              'px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer',
+              targetMode === 'update'
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-text-muted hover:text-text',
+            )}>
+            Update / Fix
           </button>
         </div>
       </div>
@@ -454,10 +567,15 @@ const AIChat = () => {
         }}
         className="p-3 border-t border-border flex items-center gap-2">
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask AI to build or refine workflow..."
+          placeholder={
+            targetMode === 'update'
+              ? 'Describe what to fix, update, or loop...'
+              : 'Ask AI to build or refine workflow...'
+          }
           disabled={isLoading}
           className="flex-1 bg-bg border border-border rounded-xl px-3.5 py-2 text-xs text-text placeholder:text-text-subtle focus:outline-none focus:ring-2 focus:ring-violet-500/30"
         />

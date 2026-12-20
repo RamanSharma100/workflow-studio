@@ -16,7 +16,7 @@ func NewService() *Service {
 	return &Service{}
 }
 
-func (s *Service) Chat(message string, currentWorkflow interface{}) ChatResponse {
+func (s *Service) Chat(req ChatRequest) ChatResponse {
 	apiKey := os.Getenv("GEMINI_API_KEY")
 	if apiKey == "" {
 		return ChatResponse{
@@ -34,6 +34,7 @@ func (s *Service) Chat(message string, currentWorkflow interface{}) ChatResponse
 		"gemini-2.0-flash",
 	}
 
+	contents := buildGeminiContents(req)
 	var lastErr string
 
 	for _, model := range models {
@@ -51,16 +52,7 @@ func (s *Service) Chat(message string, currentWorkflow interface{}) ChatResponse
 					},
 				},
 			},
-			"contents": []interface{}{
-				map[string]interface{}{
-					"role": "user",
-					"parts": []interface{}{
-						map[string]interface{}{
-							"text": templates.BuildUserPrompt(message, currentWorkflow),
-						},
-					},
-				},
-			},
+			"contents": contents,
 			"generationConfig": map[string]interface{}{
 				"responseMimeType": "application/json",
 				"temperature":      0.2,
@@ -130,4 +122,42 @@ func (s *Service) Chat(message string, currentWorkflow interface{}) ChatResponse
 		Content:   fmt.Sprintf("Failed to generate workflow via Gemini API. Details: %s", lastErr),
 		HasAction: false,
 	}
+}
+
+func buildGeminiContents(req ChatRequest) []interface{} {
+	contents := make([]interface{}, 0, len(req.History)+1)
+
+	startIdx := 0
+	if len(req.History) > 10 {
+		startIdx = len(req.History) - 10
+	}
+
+	for _, item := range req.History[startIdx:] {
+		if item.Content == "" {
+			continue
+		}
+		role := "user"
+		if item.Role == "assistant" || item.Role == "model" {
+			role = "model"
+		}
+		contents = append(contents, map[string]interface{}{
+			"role": role,
+			"parts": []interface{}{
+				map[string]interface{}{
+					"text": item.Content,
+				},
+			},
+		})
+	}
+
+	contents = append(contents, map[string]interface{}{
+		"role": "user",
+		"parts": []interface{}{
+			map[string]interface{}{
+				"text": templates.BuildUserPrompt(req.Message, req.CurrentWorkflow, req.Mode, req.ExecutionErrors),
+			},
+		},
+	})
+
+	return contents
 }

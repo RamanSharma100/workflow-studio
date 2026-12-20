@@ -26,6 +26,8 @@ export const AIChatResponseSchema = z
     content: z.string().default('Generated automation steps!'),
     hasAction: z.boolean().default(false),
     steps: z.array(RawAIStepSchema).default([]),
+    followUpQuestions: z.array(z.string()).default([]),
+    needsClarification: z.boolean().default(false),
   })
   .passthrough();
 
@@ -73,6 +75,10 @@ export const parseAIChatResponse = (raw: unknown): ParsedAIChatResponse => {
     steps: Array.isArray(obj.steps)
       ? (obj.steps as Record<string, unknown>[])
       : [],
+    followUpQuestions: Array.isArray(obj.followUpQuestions)
+      ? obj.followUpQuestions.filter((q): q is string => typeof q === 'string')
+      : [],
+    needsClarification: Boolean(obj.needsClarification),
   };
 };
 
