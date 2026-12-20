@@ -1,19 +1,20 @@
 import { useEffect, useReducer } from 'react';
 
-import { supabase } from '../helpers/supabase';
+import { AuthService } from '@/services/auth.service';
+import type { AppUserMetadata } from '@/types/auth';
 import { AuthContext, initialState, type InitialStateType } from './contexts';
 
 const authReducer = (
   state: InitialStateType,
-  action: any
+  action: any,
 ): InitialStateType => {
   switch (action.type) {
     case 'SET_USER':
       return {
         ...state,
-        user: action.payload?.user,
-        session: action.payload?.session,
-        isAuthenticated: !!action.payload?.user,
+        user: action.payload?.user ?? null,
+        session: action.payload?.session ?? null,
+        isAuthenticated: Boolean(action.payload?.user),
       };
     case 'SET_LOADING':
       return {
@@ -34,38 +35,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   const signIn = async (email: string, password: string) => {
-    return new Promise<void>((resolve, reject) => {
-      (async () => {
-        dispatch({ type: 'SET_LOADING', payload: true });
-        try {
-          const {
-            data: { user, session },
-            error,
-          } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-          if (error) throw error;
-          dispatch({ type: 'SET_USER', payload: { user, session } });
-          resolve();
-        } catch (error: any) {
-          dispatch({ type: 'SET_ERROR', payload: error.message });
-          if (error.message.includes('not confirmed')) {
-            await supabase.auth.resend({ type: 'signup', email });
-          }
-          reject(error);
-          throw error;
-        } finally {
-          dispatch({ type: 'SET_LOADING', payload: false });
-        }
-      })();
-    });
+    dispatch({ type: 'SET_LOADING', payload: true });
+    dispatch({ type: 'SET_ERROR', payload: null });
+    try {
+      const { user, session } = await AuthService.login(email, password);
+      dispatch({ type: 'SET_USER', payload: { user, session } });
+    } catch (error: any) {
+      dispatch({ type: 'SET_ERROR', payload: error.message });
+      throw error;
+    } finally {
+      dispatch({ type: 'SET_LOADING', payload: false });
+    }
   };
 
   const signOut = async () => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
-      await supabase.auth.signOut();
+      AuthService.saveSession(null);
       dispatch({ type: 'SET_USER', payload: { user: null, session: null } });
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
@@ -73,38 +59,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const signUp = async (email: string, password: string) => {
-    return new Promise<void>((resolve, reject) => {
-      (async () => {
-        dispatch({ type: 'SET_LOADING', payload: true });
-        try {
-          const {
-            data: { user, session },
-            error,
-          } = await supabase.auth.signUp({
-            email,
-            password,
-          });
-          if (error) throw error;
-          dispatch({ type: 'SET_USER', payload: { user, session } });
-          resolve();
-        } catch (error: any) {
-          dispatch({ type: 'SET_ERROR', payload: error.message });
-          reject(error);
-          throw error;
-        } finally {
-          dispatch({ type: 'SET_LOADING', payload: false });
-        }
-      })();
-    });
+    dispatch({ type: 'SET_LOADING', payload: true });
+    dispatch({ type: 'SET_ERROR', payload: null });
+    try {
+      const { user, session } = await AuthService.signup(email, password);
+      dispatch({ type: 'SET_USER', payload: { user, session } });
+    } catch (error: any) {
+      dispatch({ type: 'SET_ERROR', payload: error.message });
+      throw error;
+    } finally {
+      dispatch({ type: 'SET_LOADING', payload: false });
+    }
   };
 
   const forgotPassword = async (email: string) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) throw error;
+      await AuthService.forgotPassword(email);
     } catch (error: any) {
       dispatch({ type: 'SET_ERROR', payload: error.message });
       throw error;
@@ -113,11 +84,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const resetPassword = async (password: string) => {
+  const resetPassword = async (password: string, token?: string) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      await AuthService.resetPassword(
+        password,
+        token,
+        state.session?.access_token,
+      );
     } catch (error: any) {
       dispatch({ type: 'SET_ERROR', payload: error.message });
       throw error;
@@ -126,52 +100,74 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const getUser = async () => {
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user || session) {
-        dispatch({ type: 'SET_USER', payload: { user, session } });
-      }
-    } catch (error: any) {
-      console.error('Get user error:', error);
-      dispatch({ type: 'SET_ERROR', payload: error.message });
-      throw error;
-    } finally {
-      dispatch({ type: 'SET_LOADING', payload: false });
+  const updateProfile = async (metadata: AppUserMetadata) => {
+    if (!state.session?.access_token) {
+      throw new Error('Not authenticated');
     }
+    const updatedUser = await AuthService.updateProfile(
+      state.session.access_token,
+      metadata,
+    );
+    const nextSession = { ...state.session, user: updatedUser };
+    dispatch({
+      type: 'SET_USER',
+      payload: { user: updatedUser, session: nextSession },
+    });
+  };
+
+  const changePassword = async (newPassword: string) => {
+    if (!state.session?.access_token) {
+      throw new Error('Not authenticated');
+    }
+    await AuthService.changePassword(state.session.access_token, newPassword);
   };
 
   useEffect(() => {
-    getUser();
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (
-          event === 'SIGNED_IN' ||
-          event === 'TOKEN_REFRESHED' ||
-          event === 'INITIAL_SESSION'
-        ) {
-          dispatch({
-            type: 'SET_USER',
-            payload: { user: session?.user || null, session },
-          });
-        } else if (event === 'SIGNED_OUT') {
-          dispatch({
-            type: 'SET_USER',
-            payload: { user: null, session: null },
-          });
+    const hydrateSession = async () => {
+      try {
+        const stored = AuthService.getStoredSession();
+        if (!stored?.access_token) {
+          return;
         }
-      }
-    );
 
-    return () => {
-      authListener?.subscription.unsubscribe();
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (stored.expires_at && stored.expires_at - 60 <= nowSec && stored.refresh_token) {
+          const refreshed = await AuthService.refresh(stored.refresh_token);
+          dispatch({
+            type: 'SET_USER',
+            payload: { user: refreshed.user, session: refreshed.session },
+          });
+          return;
+        }
+
+        try {
+          const freshUser = await AuthService.getMe(stored.access_token);
+          const nextSession = { ...stored, user: freshUser };
+          AuthService.saveSession(nextSession);
+          dispatch({
+            type: 'SET_USER',
+            payload: { user: freshUser, session: nextSession },
+          });
+        } catch {
+          if (stored.refresh_token) {
+            const refreshed = await AuthService.refresh(stored.refresh_token);
+            dispatch({
+              type: 'SET_USER',
+              payload: { user: refreshed.user, session: refreshed.session },
+            });
+          } else {
+            AuthService.saveSession(null);
+          }
+        }
+      } catch {
+        AuthService.saveSession(null);
+        dispatch({ type: 'SET_USER', payload: { user: null, session: null } });
+      } finally {
+        dispatch({ type: 'SET_LOADING', payload: false });
+      }
     };
+
+    hydrateSession();
   }, []);
 
   return (
@@ -184,6 +180,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signUp,
         forgotPassword,
         resetPassword,
+        updateProfile,
+        changePassword,
         isLoading: state.isLoading,
         error: state.error,
         isAuthenticated: state.isAuthenticated,

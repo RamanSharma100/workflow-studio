@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { MdLockReset } from 'react-icons/md';
 import { Button, Input } from '@/shared';
 import { PASSWORD_REGEX } from '@/lib/constants';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import AuthShell from './AuthShell';
 
 const resetPasswordSchema = z
@@ -49,6 +49,8 @@ const ResetPassword = () => {
 
   const { resetPassword } = useAuth();
   const { error, success } = useToast();
+  const [searchParams] = useSearchParams();
+  const resetToken = searchParams.get('token') || undefined;
   const { hash } = useLocation();
   const hashParam = hash.substring(1);
   const params = new URLSearchParams(hashParam);
@@ -59,7 +61,7 @@ const ResetPassword = () => {
 
   const onSubmit = async (data: ResetPasswordFormInputs) => {
     try {
-      await resetPassword(data.password);
+      await resetPassword(data.password, resetToken);
       success('Password reset successfully!');
       setPasswordResetSuccess(true);
     } catch (err: any) {

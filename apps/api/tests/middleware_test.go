@@ -1,7 +1,8 @@
 package tests
 
 import (
-	"encoding/base64"
+	"crypto/rand"
+	"crypto/rsa"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,44 +15,48 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func setupSecrets(t *testing.T) []byte {
-	secret := []byte("test-secret")
+func setupSecrets(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
 
-	os.Setenv("SUPABASE_JWT_SECRET", base64.StdEncoding.EncodeToString(secret))
-	os.Setenv("RUNNER_JWT_SECRET", "runner-secret")
-
-	err := config.LoadSecrets()
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
+	config.SetRSAKeyPair(priv, &priv.PublicKey)
 
-	return secret
+	os.Setenv("RUNNER_JWT_SECRET", "runner-secret")
+	if err := config.LoadSecrets(); err != nil {
+		t.Fatal(err)
+	}
+
+	return priv
 }
 
-func generateUserToken(secret []byte, expiry time.Time) string {
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"sub": "user-123",
-		"exp": expiry.Unix(),
+func generateUserToken(priv *rsa.PrivateKey, expiry time.Time) string {
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+		"sub":        "user-123",
+		"token_type": "access",
+		"exp":        expiry.Unix(),
 	})
 
-	t, _ := token.SignedString(secret)
-	return t
+	signed, _ := token.SignedString(priv)
+	return signed
 }
 
 func generateAgentToken(secret string, expiry time.Time) string {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"agent_id": "agent-123",
-		"exp":      expiry.Unix(),
+		"runner_id": "runner-123",
+		"exp":       expiry.Unix(),
 	})
 
-	t, _ := token.SignedString([]byte(secret))
-	return t
+	signed, _ := token.SignedString([]byte(secret))
+	return signed
 }
 
 func TestValidateUserToken_Valid(t *testing.T) {
-	secret := setupSecrets(t)
+	priv := setupSecrets(t)
 
-	token := generateUserToken(secret, time.Now().Add(time.Hour))
+	token := generateUserToken(priv, time.Now().Add(time.Hour))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -60,7 +65,7 @@ func TestValidateUserToken_Valid(t *testing.T) {
 
 	handler := middleware.ValidateUserToken(nil)(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			userID := r.Context().Value(middleware.ContextKey("userID"))
+			userID := r.Context().Value(middleware.UserIDKey)
 			if userID == nil {
 				t.Fatal("userID not set in context")
 			}
@@ -91,9 +96,9 @@ func TestValidateUserToken_MissingHeader(t *testing.T) {
 }
 
 func TestValidateUserToken_Expired(t *testing.T) {
-	secret := setupSecrets(t)
+	priv := setupSecrets(t)
 
-	token := generateUserToken(secret, time.Now().Add(-time.Hour))
+	token := generateUserToken(priv, time.Now().Add(-time.Hour))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -137,7 +142,7 @@ func TestValidateUserToken_WrongAlgorithm(t *testing.T) {
 func TestValidateAgentToken_Valid(t *testing.T) {
 	setupSecrets(t)
 
-	token := generateAgentToken("agent-secret", time.Now().Add(time.Hour))
+	token := generateAgentToken("runner-secret", time.Now().Add(time.Hour))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -146,7 +151,7 @@ func TestValidateAgentToken_Valid(t *testing.T) {
 
 	handler := middleware.ValidateRunnerToken(nil)(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			runnerID := r.Context().Value(middleware.ContextKey("runnerID"))
+			runnerID := r.Context().Value(middleware.RunnerIDKey)
 			if runnerID == nil {
 				t.Fatal("runnerID not set")
 			}
