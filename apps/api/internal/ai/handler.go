@@ -43,7 +43,7 @@ func (h *Handler) Chat(
 		return
 	}
 
-	resp := h.service.Chat(req.Message, req.CurrentWorkflow)
+	resp := h.service.Chat(req)
 
 	supportedDomains := map[string]bool{
 		"web":      true,
@@ -54,53 +54,12 @@ func (h *Handler) Chat(
 	}
 
 	if len(resp.Steps) > 0 {
-		idMap := make(map[string]string)
-		var validSteps []WorkflowStep
-
-		for i := range resp.Steps {
-			step := &resp.Steps[i]
-
-			if !supportedDomains[step.Domain] {
-				step.Domain = "utility"
-			}
-
-			if step.Action == "" {
-				step.Action = "delay"
-			}
-			if step.Title == "" {
-				step.Title = fmt.Sprintf("%s (%s)", step.Action, step.Domain)
-			}
-			if step.Config == nil {
-				step.Config = make(map[string]interface{})
-			}
-
-			newUUID, err := NewUUID()
-			if err != nil {
-				http.Error(w, "failed to generate step IDs", http.StatusInternalServerError)
-				return
-			}
-
-			oldID := step.ID
-			if oldID == "" {
-				oldID = fmt.Sprintf("step-%d", i+1)
-			}
-
-			idMap[oldID] = newUUID
-			step.ID = newUUID
+		normalized, err := normalizeSteps(resp.Steps, supportedDomains)
+		if err != nil {
+			http.Error(w, "failed to generate step IDs", http.StatusInternalServerError)
+			return
 		}
-
-		for i := range resp.Steps {
-			step := &resp.Steps[i]
-			if step.ParentID != "" {
-				if mappedParentID, exists := idMap[step.ParentID]; exists {
-					step.ParentID = mappedParentID
-				} else {
-					step.ParentID = ""
-				}
-			}
-			validSteps = append(validSteps, *step)
-		}
-		resp.Steps = validSteps
+		resp.Steps = normalized
 	}
 
 	w.Header().Set(
@@ -109,4 +68,60 @@ func (h *Handler) Chat(
 	)
 
 	json.NewEncoder(w).Encode(resp)
+}
+
+func normalizeSteps(steps []WorkflowStep, supportedDomains map[string]bool) ([]WorkflowStep, error) {
+	idMap := make(map[string]string)
+
+	for i := range steps {
+		step := &steps[i]
+
+		if !supportedDomains[step.Domain] {
+			step.Domain = "utility"
+		}
+		if step.Action == "" {
+			step.Action = "delay"
+		}
+		if step.Title == "" {
+			step.Title = fmt.Sprintf("%s (%s)", step.Action, step.Domain)
+		}
+		if step.Config == nil {
+			step.Config = make(map[string]interface{})
+		}
+
+		newUUID, err := NewUUID()
+		if err != nil {
+			return nil, err
+		}
+
+		oldID := step.ID
+		if oldID == "" {
+			oldID = fmt.Sprintf("step-%d", i+1)
+		}
+		idMap[oldID] = newUUID
+		step.ID = newUUID
+
+		if len(step.Children) > 0 {
+			normChildren, err := normalizeSteps(step.Children, supportedDomains)
+			if err != nil {
+				return nil, err
+			}
+			step.Children = normChildren
+		}
+	}
+
+	validSteps := make([]WorkflowStep, 0, len(steps))
+	for i := range steps {
+		step := &steps[i]
+		if step.ParentID != "" {
+			if mappedParentID, exists := idMap[step.ParentID]; exists {
+				step.ParentID = mappedParentID
+			} else {
+				step.ParentID = ""
+			}
+		}
+		validSteps = append(validSteps, *step)
+	}
+
+	return validSteps, nil
 }
