@@ -29,9 +29,10 @@ func (s *Service) Chat(req ChatRequest) ChatResponse {
 
 	models := []string{
 		os.Getenv("GEMINI_MODEL"),
+		"gemini-3.8-flash",
+		"gemini-3.5-flash-lite",
+		"gemini-4-hydrogen",
 		"gemini-2.5-flash",
-		"gemini-2.0-flash",
-		"gemini-2.5-flash-lite",
 	}
 
 	httpClient := &http.Client{Timeout: 30 * time.Second}
