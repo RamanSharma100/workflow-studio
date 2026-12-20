@@ -1,0 +1,52 @@
+name: Deploy Go API
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api-ec2
+  cancel-in-progress: false
+
+jobs:
+  deploy-api:
+    runs-on: [self-hosted, Linux, X64, beta-studio-backend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Build Go API binary
+        working-directory: apps/api
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o workflow-api-server .
+
+      - name: Deploy binary and restart systemd service
+        run: |
+          sudo mkdir -p /opt/workflow-studio-api
+          sudo install -m 0755 apps/api/workflow-api-server /opt/workflow-studio-api/server.new
+          sudo mv -f /opt/workflow-studio-api/server.new /opt/workflow-studio-api/server
+          sudo systemctl restart workflow-studio-api
+
+      - name: Verify /health endpoint
+        run: |
+          PORT_VAL="${{ vars.API_PORT || '8080' }}"
+          for i in $(seq 1 15); do
+            if curl -fsS "http://127.0.0.1:${PORT_VAL}/health" | grep -qx "OK"; then
+              echo "Go API is healthy on port ${PORT_VAL}"
+              exit 0
+            fi
+            echo "Waiting for Go API health check ($i/15)..."
+            sleep 1
+          done
+          sudo journalctl -u workflow-studio-api -n 40 --no-pager || true
+          exit 1
