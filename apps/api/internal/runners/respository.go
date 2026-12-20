@@ -237,7 +237,13 @@ func (repo *Repository) UpdateRunnerTokens(
 
 func (repo *Repository) ListRunners(ctx context.Context, userID string) ([]RunnerDTO, error) {
 	rows, err := repo.db.Query(ctx, `
-		SELECT id, name, status, os, last_seen_at, runner_meta
+		SELECT
+			id,
+			COALESCE(name, ''),
+			COALESCE(status, 'offline'),
+			COALESCE(os, '{}'),
+			COALESCE(last_seen_at, created_at, NOW()),
+			runner_meta
 		FROM runners
 		WHERE user_id = $1
 		ORDER BY created_at DESC
@@ -247,7 +253,7 @@ func (repo *Repository) ListRunners(ctx context.Context, userID string) ([]Runne
 	}
 	defer rows.Close()
 
-	var list []RunnerDTO
+	list := make([]RunnerDTO, 0)
 	for rows.Next() {
 		var r RunnerDTO
 		var lastSeen time.Time

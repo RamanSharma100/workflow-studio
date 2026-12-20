@@ -64,6 +64,7 @@ const Agents = () => {
     data: runners = [],
     isLoading: runnersLoading,
     isRefetching: runnersRefetching,
+    error: runnersError,
     refetch: refetchRunners,
   } = useQuery<any[]>({
     queryKey: ['runner-list'],
@@ -496,6 +497,22 @@ const Agents = () => {
               <div className="text-center py-12 col-span-full text-gray-500">
                 <FaSpinner className="animate-spin inline mr-2 text-xl" /> Loading runner devices...
               </div>
+            ) : runnersError ? (
+              <Card className="p-6 col-span-full border border-red-200 bg-red-50/70 dark:border-red-900/60 dark:bg-red-950/30" shadow="medium" rounded="xl">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-sm text-red-700 dark:text-red-200">
+                    Unable to load runner devices from the API.
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => refetchRunners()}
+                    loading={runnersRefetching}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              </Card>
             ) : runners.length === 0 ? (
               <Card className="p-8 col-span-full border border-dashed border-gray-300 dark:border-gray-700" shadow="medium" rounded="xl">
                 <div className="flex items-center gap-3 mb-6">
