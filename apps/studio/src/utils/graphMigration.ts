@@ -220,11 +220,14 @@ const flattenStepsAndEdges = (
         });
       } else if (step.action === 'loop') {
         children.forEach((child: WorkflowStep, index: number) => {
-          const isBody = index === 0;
-          walkTree(child, step.id, {
-            handle: isBody ? 'loop-body' : 'loop-next',
-            label: isBody ? 'Loop' : 'Next',
-          });
+          if (index === 0) {
+            walkTree(child, step.id, {
+              handle: 'loop-body',
+              label: 'Loop',
+            });
+          } else {
+            walkTree(child, children[index - 1].id);
+          }
         });
       } else {
         children.forEach((child: WorkflowStep) => {
@@ -242,8 +245,14 @@ const flattenStepsAndEdges = (
       }
     }
   } else {
-    rawSteps.forEach((rootStep) => {
-      walkTree(rootStep);
+    rawSteps.forEach((rootStep, idx) => {
+      const explicitParent =
+        rootStep.parentId && rawSteps.some((s) => s.id === rootStep.parentId)
+          ? rootStep.parentId
+          : idx > 0
+            ? rawSteps[idx - 1].id
+            : undefined;
+      walkTree(rootStep, explicitParent);
     });
   }
 
@@ -494,22 +503,65 @@ export const graphToExecutionSteps = (
   if (!steps || steps.length === 0) return [];
 
   const stepMap = new Map<string, WorkflowStep>();
-  steps.forEach((s) => stepMap.set(s.id, s));
+  steps.forEach((s) => stepMap.set(s.id, { ...s }));
 
-  // Build adjacency list and in-degree
+  // Collect nested body subgraphs for loop/if nodes (edges with loop-body / true / false handles)
+  const nestedOwnerMap = new Map<string, string>();
+  const bodyRootEdges = edges.filter(
+    (e) =>
+      e.sourceHandle === 'loop-body' ||
+      e.sourceHandle === 'true' ||
+      e.sourceHandle === 'false',
+  );
+
+  const outerEdges = edges.filter((e) => !bodyRootEdges.includes(e));
+
+  const collectSubgraph = (startId: string, ownerId: string): WorkflowStep[] => {
+    const collected: WorkflowStep[] = [];
+    const seen = new Set<string>();
+    const q = [startId];
+    while (q.length > 0) {
+      const id = q.shift()!;
+      if (seen.has(id) || id === ownerId) continue;
+      seen.add(id);
+      nestedOwnerMap.set(id, ownerId);
+      const node = stepMap.get(id);
+      if (node) collected.push(node);
+      outerEdges
+        .filter((e) => e.source === id)
+        .forEach((e) => {
+          const targetNode = stepMap.get(e.target);
+          if (targetNode && targetNode.title !== 'End') {
+            q.push(e.target);
+          }
+        });
+    }
+    return collected;
+  };
+
+  for (const bodyEdge of bodyRootEdges) {
+    const owner = stepMap.get(bodyEdge.source);
+    if (!owner) continue;
+    const bodySteps = collectSubgraph(bodyEdge.target, owner.id);
+    if (bodySteps.length > 0) {
+      owner.children = [...(owner.children || []), ...bodySteps];
+    }
+  }
+
+  // Build adjacency list and in-degree for outer execution flow
   const adjacency = new Map<string, string[]>();
   const inDegree = new Map<string, number>();
 
   steps.forEach((s) => {
+    if (nestedOwnerMap.has(s.id)) return;
     adjacency.set(s.id, []);
     inDegree.set(s.id, 0);
   });
 
-  edges.forEach((e) => {
-    if (adjacency.has(e.source)) {
+  outerEdges.forEach((e) => {
+    if (nestedOwnerMap.has(e.source) || nestedOwnerMap.has(e.target)) return;
+    if (adjacency.has(e.source) && inDegree.has(e.target)) {
       adjacency.get(e.source)!.push(e.target);
-    }
-    if (inDegree.has(e.target)) {
       inDegree.set(e.target, (inDegree.get(e.target) || 0) + 1);
     }
   });
@@ -518,12 +570,16 @@ export const graphToExecutionSteps = (
   const startNode = steps.find((s) => s.title === 'Start');
   const queue: string[] = [];
 
-  if (startNode) {
+  if (startNode && !nestedOwnerMap.has(startNode.id)) {
     queue.push(startNode.id);
   }
 
   steps.forEach((s) => {
-    if (inDegree.get(s.id) === 0 && (!startNode || s.id !== startNode.id)) {
+    if (
+      !nestedOwnerMap.has(s.id) &&
+      inDegree.get(s.id) === 0 &&
+      (!startNode || s.id !== startNode.id)
+    ) {
       queue.push(s.id);
     }
   });
@@ -548,9 +604,9 @@ export const graphToExecutionSteps = (
     }
   }
 
-  // Add any remaining unconnected/cyclic nodes
+  // Add any remaining unconnected/cyclic outer nodes
   steps.forEach((s) => {
-    if (!visited.has(s.id)) {
+    if (!nestedOwnerMap.has(s.id) && !visited.has(s.id)) {
       sortedIds.push(s.id);
     }
   });

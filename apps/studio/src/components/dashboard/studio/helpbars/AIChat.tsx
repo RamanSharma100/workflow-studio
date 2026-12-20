@@ -167,12 +167,14 @@ const AIChat = () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       setStatusMessage('Contacting Gemini Copilot...');
 
+      const functionalSteps = steps.filter((s) => s.domain !== 'terminal');
+
       const rawResponse = await AIService.chat(
         api,
         promptText,
         {
           name: workflow?.name,
-          steps: steps,
+          steps: functionalSteps,
           variables: workflow?.variables,
         },
         {
@@ -224,6 +226,25 @@ const AIChat = () => {
             payload: { steps: newSteps, edges: newEdges },
           });
           toast.success(`✨ Appended ${formattedSteps.length} nodes to current workflow!`);
+        } else if (
+          effectiveMode === 'update' &&
+          functionalSteps.length >= 3 &&
+          formattedSteps.length < Math.ceil(functionalSteps.length / 2) &&
+          !/delete|remove|clear|shorten/i.test(promptText)
+        ) {
+          // Guard against partial AI responses wiping out existing steps in Update mode
+          const { steps: newSteps, edges: newEdges } = appendGraphSteps(
+            steps,
+            (workflow as any).edges || [],
+            formattedSteps,
+          );
+          dispatch({
+            type: 'UPDATE_GRAPH',
+            payload: { steps: newSteps, edges: newEdges },
+          });
+          toast.info(
+            `Added ${formattedSteps.length} updated step(s) while preserving your existing workflow!`,
+          );
         } else {
           const { steps: newSteps, edges: newEdges } = treeToGraph(
             formattedSteps,
@@ -241,14 +262,14 @@ const AIChat = () => {
         }
       }
     } catch {
-      toast.error('AI Assistant is offline. Please check the Go API server.');
+      toast.error('AI Copilot is temporarily unavailable. Please try again.');
       setMessages((prev) => [
         ...prev,
         {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
           content:
-            '⚠️ Failed to connect to Gemini AI API. Please verify GEMINI_API_KEY in apps/api/.env and ensure the backend server is running.',
+            '⚠️ AI Copilot could not complete that request right now. Please try again in a moment.',
         },
       ]);
     } finally {
@@ -270,7 +291,7 @@ const AIChat = () => {
               {workflow?.name ? `${workflow.name}` : 'Workflow AI Copilot'}
             </h3>
             <p className="text-[10px] text-text-muted">
-              {workflow?.name ? 'Active Copilot Session' : 'Powered by Gemini 3.6 Flash'}
+              {workflow?.name ? 'Active Copilot Session' : 'Powered by Gemini AI'}
             </p>
           </div>
         </div>

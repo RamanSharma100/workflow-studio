@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"server/internal/ai/templates"
+	"time"
 )
 
 type Service struct{}
@@ -19,21 +20,22 @@ func NewService() *Service {
 func (s *Service) Chat(req ChatRequest) ChatResponse {
 	apiKey := os.Getenv("GEMINI_API_KEY")
 	if apiKey == "" {
+		fmt.Println("AI Chat error: GEMINI_API_KEY is not configured")
 		return ChatResponse{
-			Content:   "Error: GEMINI_API_KEY environment variable is not set. Please set your Gemini API key in apps/api/.env.",
+			Content:   "AI Copilot is currently unavailable. Please try again later.",
 			HasAction: false,
 		}
 	}
 
 	models := []string{
 		os.Getenv("GEMINI_MODEL"),
-		"gemini-3.6-flash",
-		"gemini-3.5-flash",
+		"gemini-3.8-flash",
 		"gemini-3.5-flash-lite",
+		"gemini-4-hydrogen",
 		"gemini-2.5-flash",
-		"gemini-2.0-flash",
 	}
 
+	httpClient := &http.Client{Timeout: 30 * time.Second}
 	contents := buildGeminiContents(req)
 	var lastErr string
 
@@ -65,7 +67,7 @@ func (s *Service) Chat(req ChatRequest) ChatResponse {
 			continue
 		}
 
-		resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonPayload))
+		resp, err := httpClient.Post(url, "application/json", bytes.NewBuffer(jsonPayload))
 		if err != nil {
 			lastErr = fmt.Sprintf("Failed to contact Gemini API: %v", err)
 			continue
@@ -118,8 +120,9 @@ func (s *Service) Chat(req ChatRequest) ChatResponse {
 		return chatResp
 	}
 
+	fmt.Printf("AI Chat failed across all models: %s\n", lastErr)
 	return ChatResponse{
-		Content:   fmt.Sprintf("Failed to generate workflow via Gemini API. Details: %s", lastErr),
+		Content:   "AI Copilot is temporarily unavailable. Please try again in a moment.",
 		HasAction: false,
 	}
 }

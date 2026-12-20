@@ -19,7 +19,7 @@ import useToast from '@/hooks/useToast';
 import type { ExecutionLogItem } from '@/types/flowstate';
 import { WorkflowService } from '@/services/workflow.service';
 import useAPI from '@/hooks/useAPI';
-import { triggerArtifactDownload } from '@/utils';
+import { exportExecutionReport, triggerArtifactDownload } from '@/utils';
 
 // Typewriter component for individual log messages
 const TypewriterText = ({
@@ -235,20 +235,40 @@ const ExecutionLogSidebar = () => {
           ))}
         </div>
 
-        {/* Auto Scroll Toggle */}
-        <button
-          onClick={() => setAutoScroll(!autoScroll)}
-          className={clsx(
-            'flex items-center gap-1 font-sans font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border transition-all',
-            autoScroll
-              ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
-              : 'bg-gray-800/40 border-gray-700 text-gray-500',
+        {/* Auto Scroll & QA Report Export */}
+        <div className="flex items-center gap-1.5">
+          {executionLogs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                exportExecutionReport(
+                  executionLogs,
+                  workflow?.name || 'qa-run',
+                  'csv',
+                );
+                toast.success('Exported QA Execution Report (CSV)');
+              }}
+              className="flex items-center gap-1 font-sans font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition-all cursor-pointer"
+              title="Export QA Test Report (CSV)"
+            >
+              <FaDownload className="w-2.5 h-2.5" />
+              Report
+            </button>
           )}
-          title="Toggle Auto-Scroll"
-        >
-          <FaArrowDown className={clsx('w-2.5 h-2.5', autoScroll && 'animate-bounce')} />
-          Auto-scroll
-        </button>
+          <button
+            onClick={() => setAutoScroll(!autoScroll)}
+            className={clsx(
+              'flex items-center gap-1 font-sans font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border transition-all',
+              autoScroll
+                ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
+                : 'bg-gray-800/40 border-gray-700 text-gray-500',
+            )}
+            title="Toggle Auto-Scroll"
+          >
+            <FaArrowDown className={clsx('w-2.5 h-2.5', autoScroll && 'animate-bounce')} />
+            Auto-scroll
+          </button>
+        </div>
       </div>
 
       {/* Scraped Data & Export Files */}

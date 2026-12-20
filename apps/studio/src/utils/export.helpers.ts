@@ -207,13 +207,94 @@ export const triggerArtifactDownload = (
     ext = serialized.ext;
   }
 
+  downloadBlob(content, replaceFilenameExt(artifact.filename, ext), mimeType);
+};
+
+export const downloadBlob = (
+  content: string,
+  filename: string,
+  mimeType: string,
+): void => {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = replaceFilenameExt(artifact.filename, ext);
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+};
+
+export const WorkflowExportSchema = z
+  .object({
+    name: z.string().min(1).default('Imported Workflow'),
+    description: z.string().optional(),
+    steps: z.array(z.record(z.unknown())).default([]),
+    edges: z.array(z.record(z.unknown())).optional(),
+    variables: z.record(z.unknown()).optional(),
+  })
+  .passthrough();
+
+export const exportWorkflowAsJSON = (workflow: {
+  name?: string;
+  description?: string;
+  steps?: unknown[];
+  edges?: unknown[];
+  variables?: Record<string, unknown>;
+}): void => {
+  const safeName = (workflow.name || 'workflow')
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const payload = JSON.stringify(
+    {
+      name: workflow.name || 'Untitled Workflow',
+      description: workflow.description || '',
+      steps: workflow.steps || [],
+      edges: workflow.edges || [],
+      variables: workflow.variables || {},
+      exportedAt: new Date().toISOString(),
+    },
+    null,
+    2,
+  );
+  downloadBlob(
+    payload,
+    `${safeName || 'workflow'}.workflow.json`,
+    'application/json;charset=utf-8',
+  );
+};
+
+export const parseImportedWorkflowJSON = (rawText: string) => {
+  const parsedJson = JSON.parse(rawText);
+  return WorkflowExportSchema.parse(parsedJson);
+};
+
+export const exportExecutionReport = (
+  logs: Array<{
+    timestamp: string;
+    level: string;
+    stepTitle?: string;
+    message: string;
+  }>,
+  workflowName: string,
+  format: 'csv' | 'json' = 'csv',
+): void => {
+  const safeName = (workflowName || 'qa-report')
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const rows = logs.map((l) => ({
+    timestamp: l.timestamp,
+    level: l.level,
+    step: l.stepTitle || 'Workflow',
+    message: l.message,
+  }));
+  const serialized = serializeScrapedData(rows, format);
+  downloadBlob(
+    serialized.content,
+    `${safeName || 'qa-report'}-report.${serialized.ext}`,
+    serialized.mimeType,
+  );
 };

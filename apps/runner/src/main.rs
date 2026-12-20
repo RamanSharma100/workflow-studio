@@ -165,6 +165,8 @@ async fn connect_to_sse(
     args: &Args,
 ) -> anyhow::Result<()> {
     let heartbeat_client = ReqwestClient::new();
+    let shared_recorder: services::web::recorder::SharedRecorder =
+        std::sync::Arc::new(tokio::sync::Mutex::new(None));
 
     start_signaling_loop(args.api_url.clone(), runner_id.to_string()).await;
 
@@ -251,6 +253,31 @@ async fn connect_to_sse(
 
                     let data = ev.data;
                     println!("📩 Received event '{}' (data len: {})", ev.event_type, data.len());
+
+                    if ev.event_type == "record_start" {
+                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&data) {
+                            let wf_id = val.get("workflow_id").and_then(|v| v.as_str()).unwrap_or("default").to_string();
+                            let start_url = val.get("start_url").and_then(|v| v.as_str()).unwrap_or("https://www.google.com").to_string();
+                            services::web::recorder::start_recording(
+                                shared_recorder.clone(),
+                                args.api_url.clone(),
+                                token.to_string(),
+                                runner_id.to_string(),
+                                wf_id,
+                                start_url,
+                            )
+                            .await;
+                        }
+                        continue;
+                    }
+
+                    if ev.event_type == "record_stop" {
+                        let mut guard = shared_recorder.lock().await;
+                        if let Some(handle) = guard.take() {
+                            handle.stop();
+                        }
+                        continue;
+                    }
 
                     match serde_json::from_str::<types::RunReq>(&data) {
                         Ok(req_res) => {

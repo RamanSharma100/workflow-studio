@@ -65,6 +65,11 @@ Output MUST be a single raw JSON object matching this exact schema:
    - "screenshot": config: { "fullPage": false, "saveAs": "screenshot_key" }
    - "scrape": config: { "selector": "css_or_xpath", "selectorType": "css" | "xpath" | "id" | "name" | "text", "property": "text" | "html" | "value" | "href", "saveAs": "extracted_var" }
    - "keyPress": config: { "selector": "optional_selector", "keys": ["Enter"] }
+   - "select": config: { "selector": "select_css", "selectorType": "css", "value": "option_value_or_text" }
+   - "hover": config: { "selector": "css_or_xpath", "selectorType": "css" }
+   - "scroll": config: { "direction": "down" | "up" | "top" | "bottom", "y": 500, "selector": "optional_selector" }
+   - "assertElement": config: { "selector": "css_or_xpath", "selectorType": "css", "expectedText": "Expected text" } (QA assertion on DOM element)
+   - "getAttribute": config: { "selector": "css_or_xpath", "attribute": "href", "saveAs": "attr_var" }
    - "close": config: {}
 
 2. Domain: "os"

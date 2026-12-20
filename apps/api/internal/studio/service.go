@@ -40,7 +40,9 @@ func (s *Service) BroadcastWorkflowStatus(status ExecutionStatus) error {
 	)
 
 	s.recordHistory(status)
-	s.persistWorkflowRunStatus(status)
+	if status.Status != "recorded_step" {
+		s.persistWorkflowRunStatus(status)
+	}
 
 	payload, err := json.Marshal(status)
 	if err != nil {
