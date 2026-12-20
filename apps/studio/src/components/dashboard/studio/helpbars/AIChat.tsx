@@ -167,12 +167,14 @@ const AIChat = () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       setStatusMessage('Contacting Gemini Copilot...');
 
+      const functionalSteps = steps.filter((s) => s.domain !== 'terminal');
+
       const rawResponse = await AIService.chat(
         api,
         promptText,
         {
           name: workflow?.name,
-          steps: steps,
+          steps: functionalSteps,
           variables: workflow?.variables,
         },
         {
@@ -224,6 +226,25 @@ const AIChat = () => {
             payload: { steps: newSteps, edges: newEdges },
           });
           toast.success(`✨ Appended ${formattedSteps.length} nodes to current workflow!`);
+        } else if (
+          effectiveMode === 'update' &&
+          functionalSteps.length >= 3 &&
+          formattedSteps.length < Math.ceil(functionalSteps.length / 2) &&
+          !/delete|remove|clear|shorten/i.test(promptText)
+        ) {
+          // Guard against partial AI responses wiping out existing steps in Update mode
+          const { steps: newSteps, edges: newEdges } = appendGraphSteps(
+            steps,
+            (workflow as any).edges || [],
+            formattedSteps,
+          );
+          dispatch({
+            type: 'UPDATE_GRAPH',
+            payload: { steps: newSteps, edges: newEdges },
+          });
+          toast.info(
+            `Added ${formattedSteps.length} updated step(s) while preserving your existing workflow!`,
+          );
         } else {
           const { steps: newSteps, edges: newEdges } = treeToGraph(
             formattedSteps,

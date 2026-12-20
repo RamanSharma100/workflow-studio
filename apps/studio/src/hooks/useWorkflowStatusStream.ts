@@ -68,6 +68,19 @@ const useWorkflowStatusStream = (
         }
       }
 
+      if (data.status === 'recorded_step') {
+        const recordedStep =
+          data.data && typeof data.data === 'object' && 'step' in data.data
+            ? (data.data as { step?: unknown }).step
+            : undefined;
+        if (recordedStep) {
+          window.dispatchEvent(
+            new CustomEvent('workflow-recorded-step', { detail: recordedStep }),
+          );
+        }
+        return;
+      }
+
       const isWorkflowSummary = data.step_id === '__workflow__';
 
       if (!isWorkflowSummary) {

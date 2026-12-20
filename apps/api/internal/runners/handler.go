@@ -87,6 +87,14 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
+			if strings.HasPrefix(msg, "__EVENT__:") {
+				parts := strings.SplitN(strings.TrimPrefix(msg, "__EVENT__:"), ":", 2)
+				if len(parts) == 2 {
+					fmt.Fprintf(w, "event: %s\ndata: %s\n\n", parts[0], parts[1])
+					flusher.Flush()
+					continue
+				}
+			}
 			fmt.Printf("Sending SSE trigger to runner %s (len: %d)\n", runnerId, len(msg))
 			fmt.Fprintf(w, "event: workflow_run\ndata: %s\n\n", msg)
 			flusher.Flush()
@@ -541,4 +549,55 @@ func (h *Handler) ListRunners(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(list)
+}
+
+type recordControlRequest struct {
+	RunnerID   string `json:"runner_id"`
+	WorkflowID string `json:"workflow_id"`
+	StartURL   string `json:"start_url,omitempty"`
+}
+
+func (h *Handler) handleRecordControl(w http.ResponseWriter, r *http.Request, eventName string) {
+	var req recordControlRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	runnerID := strings.TrimSpace(req.RunnerID)
+	if runnerID == "" {
+		if ctxRunnerID, ok := r.Context().Value(middleware.ContextKey(middleware.RunnerIDKey)).(string); ok {
+			runnerID = ctxRunnerID
+		}
+	}
+	if runnerID == "" {
+		http.Error(w, "no target runner connected", http.StatusBadRequest)
+		return
+	}
+
+	payload, err := json.Marshal(req)
+	if err != nil {
+		http.Error(w, "failed to encode payload", http.StatusInternalServerError)
+		return
+	}
+
+	if ok := h.service.Send(runnerID, "__EVENT__:"+eventName+":"+string(payload)); !ok {
+		http.Error(w, "runner not connected", http.StatusBadRequest)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"ok":        true,
+		"event":     eventName,
+		"runner_id": runnerID,
+	})
+}
+
+func (h *Handler) RecordStart(w http.ResponseWriter, r *http.Request) {
+	h.handleRecordControl(w, r, "record_start")
+}
+
+func (h *Handler) RecordStop(w http.ResponseWriter, r *http.Request) {
+	h.handleRecordControl(w, r, "record_stop")
 }

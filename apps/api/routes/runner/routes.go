@@ -30,6 +30,8 @@ func RegisterRoutes(api *mux.Router) {
 	trigger.Use(middleware.AttachRunnerContext(db.Pool))
 	trigger.HandleFunc("/list", handler.ListRunners).Methods(http.MethodGet)
 	trigger.HandleFunc("/trigger", handler.Trigger).Methods(http.MethodPost)
+	trigger.HandleFunc("/record/start", handler.RecordStart).Methods(http.MethodPost)
+	trigger.HandleFunc("/record/stop", handler.RecordStop).Methods(http.MethodPost)
 	trigger.HandleFunc(
 		"/confirm",
 		handler.Confirm,

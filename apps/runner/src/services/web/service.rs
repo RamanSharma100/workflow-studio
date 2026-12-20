@@ -96,7 +96,7 @@ impl WebService {
             })
     }
 
-    async fn create_session(
+    pub async fn create_session(
         &self,
         browser: &str,
         headless: bool,
@@ -130,7 +130,7 @@ impl WebService {
         Ok(session_id)
     }
 
-    async fn get_driver(
+    pub async fn get_driver(
         &self,
         session_id: &str,
     ) -> Result<WebDriver, OrchestratorError> {
@@ -685,6 +685,95 @@ impl WebService {
                 .await
             }
 
+            "select" => {
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str())
+                    .ok_or(OrchestratorError::Action("Missing selector for select".into()))?;
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+                let value = step
+                    .config
+                    .get("value")
+                    .and_then(|v| v.as_str())
+                    .ok_or(OrchestratorError::Action("Missing value for select".into()))?;
+                self.web_select(session_id.as_ref().unwrap(), selector, selector_type, value).await
+            }
+
+            "hover" => {
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str())
+                    .ok_or(OrchestratorError::Action("Missing selector for hover".into()))?;
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+                self.web_hover(session_id.as_ref().unwrap(), selector, selector_type).await
+            }
+
+            "scroll" => {
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str());
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+                let direction = step
+                    .config
+                    .get("direction")
+                    .and_then(|v| v.as_str());
+                let y = step.config.get("y").and_then(|v| v.as_i64()).unwrap_or(500);
+                self.web_scroll(session_id.as_ref().unwrap(), selector, selector_type, direction, y).await
+            }
+
+            "assertElement" | "assert_element" => {
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str())
+                    .ok_or(OrchestratorError::Action("Missing selector for assertElement".into()))?;
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+                let expected = step
+                    .config
+                    .get("expectedText")
+                    .or_else(|| step.config.get("expected"))
+                    .and_then(|v| v.as_str());
+                self.web_assert_element(session_id.as_ref().unwrap(), selector, selector_type, expected).await
+            }
+
+            "getAttribute" | "get_attribute" => {
+                let selector = step
+                    .config
+                    .get("selector")
+                    .and_then(|v| v.as_str())
+                    .ok_or(OrchestratorError::Action("Missing selector for getAttribute".into()))?;
+                let selector_type = step
+                    .config
+                    .get("selectorType")
+                    .or_else(|| step.config.get("selector_type"))
+                    .and_then(|v| v.as_str());
+                let attr = step
+                    .config
+                    .get("attribute")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("href");
+                self.web_get_attribute(session_id.as_ref().unwrap(), selector, selector_type, attr).await
+            }
+
             _ => Err(
                 OrchestratorError::Action(
                     format!(
@@ -793,6 +882,144 @@ impl WebService {
         Ok(json!({
             "ok": true
         }))
+    }
+
+    async fn find_element(
+        &self,
+        driver: &WebDriver,
+        selector: &str,
+        selector_type: Option<&str>,
+    ) -> Result<WebElement, OrchestratorError> {
+        let mut buf = String::new();
+        driver
+            .query(self.get_locator(selector, selector_type, &mut buf))
+            .first()
+            .await
+            .map_err(|e| OrchestratorError::Action(e.to_string()))
+    }
+
+    pub async fn web_select(
+        &self,
+        session_id: &str,
+        selector: &str,
+        selector_type: Option<&str>,
+        value: &str,
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+        let el = self.find_element(&driver, selector, selector_type).await?;
+        driver
+            .execute(
+                r#"
+                const el = arguments[0];
+                const val = arguments[1];
+                el.value = val;
+                for (const opt of el.options || []) {
+                    if (opt.value === val || opt.text.trim() === val) {
+                        opt.selected = true;
+                        el.value = opt.value;
+                        break;
+                    }
+                }
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+                "#,
+                vec![el.to_json().map_err(|e| OrchestratorError::Action(e.to_string()))?, json!(value)],
+            )
+            .await
+            .map_err(|e| OrchestratorError::Action(format!("Select failed: {}", e)))?;
+
+        Ok(json!({ "ok": true, "selected": value }))
+    }
+
+    pub async fn web_hover(
+        &self,
+        session_id: &str,
+        selector: &str,
+        selector_type: Option<&str>,
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+        let el = self.find_element(&driver, selector, selector_type).await?;
+        el.scroll_into_view().await.ok();
+        driver
+            .execute(
+                r#"
+                const el = arguments[0];
+                el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+                el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+                "#,
+                vec![el.to_json().map_err(|e| OrchestratorError::Action(e.to_string()))?],
+            )
+            .await
+            .map_err(|e| OrchestratorError::Action(format!("Hover failed: {}", e)))?;
+
+        Ok(json!({ "ok": true }))
+    }
+
+    pub async fn web_scroll(
+        &self,
+        session_id: &str,
+        selector: Option<&str>,
+        selector_type: Option<&str>,
+        direction: Option<&str>,
+        y: i64,
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+        if let Some(sel) = selector.filter(|s| !s.trim().is_empty()) {
+            let el = self.find_element(&driver, sel, selector_type).await?;
+            el.scroll_into_view()
+                .await
+                .map_err(|e| OrchestratorError::Action(format!("Scroll to element failed: {}", e)))?;
+        } else {
+            let script = match direction.unwrap_or("down") {
+                "top" => "window.scrollTo({ top: 0, behavior: 'smooth' });".to_string(),
+                "bottom" => "window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });".to_string(),
+                "up" => format!("window.scrollBy({{ top: -{}, behavior: 'smooth' }});", y.abs()),
+                _ => format!("window.scrollBy({{ top: {}, behavior: 'smooth' }});", y.abs()),
+            };
+            driver
+                .execute(&script, vec![])
+                .await
+                .map_err(|e| OrchestratorError::Action(format!("Scroll failed: {}", e)))?;
+        }
+        Ok(json!({ "ok": true }))
+    }
+
+    pub async fn web_assert_element(
+        &self,
+        session_id: &str,
+        selector: &str,
+        selector_type: Option<&str>,
+        expected: Option<&str>,
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+        let el = self.find_element(&driver, selector, selector_type).await?;
+        let actual_text = el.text().await.unwrap_or_default();
+        if let Some(exp) = expected.filter(|s| !s.trim().is_empty()) {
+            if !actual_text.contains(exp) {
+                return Err(OrchestratorError::Action(format!(
+                    "Assertion failed on '{}': expected text containing '{}', got '{}'",
+                    selector, exp, actual_text
+                )));
+            }
+        }
+        Ok(json!({ "ok": true, "text": actual_text }))
+    }
+
+    pub async fn web_get_attribute(
+        &self,
+        session_id: &str,
+        selector: &str,
+        selector_type: Option<&str>,
+        attribute: &str,
+    ) -> Result<Value, OrchestratorError> {
+        let driver = self.get_driver(session_id).await?;
+        let el = self.find_element(&driver, selector, selector_type).await?;
+        let val = el
+            .attr(attribute)
+            .await
+            .map_err(|e| OrchestratorError::Action(format!("getAttribute failed: {}", e)))?
+            .unwrap_or_default();
+        Ok(json!({ "ok": true, "data": val }))
     }
 }
 
