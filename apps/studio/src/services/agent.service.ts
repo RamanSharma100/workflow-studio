@@ -16,10 +16,11 @@ export type AgentDTO = {
 
 export type RunnerDTO = {
   id: string;
-  runner_id: string;
-  connected_at: string;
-  last_heartbeat: string;
-  ip_address: string;
+  name: string;
+  status: string;
+  os: string[];
+  last_seen_at: string;
+  runner_meta?: Record<string, unknown>;
 };
 
 export type CreateAgentPayload = {
@@ -38,7 +39,7 @@ export class AgentService {
   };
 
   static getRunners = async (api: UseAPIReturn): Promise<RunnerDTO[]> => {
-    const result = await api.get('/runners');
+    const result = await api.get('/runner/list');
     return Array.isArray(result) ? result : (result?.data ?? []);
   };
 
