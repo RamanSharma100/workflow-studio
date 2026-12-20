@@ -10,6 +10,7 @@ import (
 	"server/internal/signaling"
 	routes_agents "server/routes/agents"
 	routes_ai "server/routes/ai"
+	routes_auth "server/routes/auth"
 	routes_mcp "server/routes/mcp"
 	routes_runner "server/routes/runner"
 	routes_studio "server/routes/studio"
@@ -37,6 +38,7 @@ func Load() {
 	api.HandleFunc("/agent/signal", signalingHandler.SignalHandler)
 	api.HandleFunc("/agents/signal", signalingHandler.SignalHandler)
 
+	routes_auth.RegisterRoutes(api)
 	routes_runner.RegisterRoutes(api)
 	routes_workflow.RegisterRoutes(api)
 	routes_studio.RegisterRoutes(api)

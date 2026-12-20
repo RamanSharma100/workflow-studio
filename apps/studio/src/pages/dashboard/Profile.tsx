@@ -13,10 +13,9 @@ import {
   FaBuilding,
   FaIdBadge,
 } from 'react-icons/fa';
-import { supabase } from '@/helpers/supabase';
 
 const ProfilePage = () => {
-  const { user, signOut } = useAuth();
+  const { user, signOut, updateProfile, changePassword } = useAuth();
   const toast = useToast();
 
   const [displayName, setDisplayName] = useState<string>(
@@ -36,14 +35,11 @@ const ProfilePage = () => {
     e.preventDefault();
     setIsUpdatingProfile(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        data: {
-          full_name: displayName,
-          display_name: displayName,
-          organization: organization,
-        },
+      await updateProfile({
+        full_name: displayName,
+        display_name: displayName,
+        organization,
       });
-      if (error) throw error;
       toast.success('Profile details updated successfully!');
     } catch (err: any) {
       toast.error(`Failed to update profile: ${err.message || 'Unknown error'}`);
@@ -54,8 +50,8 @@ const ProfilePage = () => {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPassword || newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters long.');
+    if (!newPassword || newPassword.length < 8) {
+      toast.error('Password must be at least 8 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -65,10 +61,7 @@ const ProfilePage = () => {
 
     setIsChangingPassword(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: newPassword,
-      });
-      if (error) throw error;
+      await changePassword(newPassword);
       toast.success('Password updated successfully!');
       setNewPassword('');
       setConfirmPassword('');

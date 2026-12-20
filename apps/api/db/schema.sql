@@ -1,101 +1,99 @@
--- Enums
-create type public.login_methods as enum ('classic', 'google', 'github', 'linkedin', 'discord', 'microsoft');
-create type public.agent_type_enum as enum ('agent', 'tool');
+-- Pure PostgreSQL Schema (no Supabase dependencies)
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- Users table
-create table public.users (
-  id uuid not null default gen_random_uuid (),
-  email text not null,
-  name text not null default 'Guest User'::text,
-  login_via public.login_methods not null default 'classic'::public.login_methods,
-  updated_at timestamp with time zone not null default now(),
-  created_at timestamp with time zone not null default now(),
-  constraint users_pkey primary key (id)
+CREATE TABLE IF NOT EXISTS public.users (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  name text NOT NULL DEFAULT ''::text,
+  password_hash text NOT NULL DEFAULT ''::text,
+  login_via text NOT NULL DEFAULT 'classic'::text,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  reset_token text,
+  reset_token_expires_at timestamp with time zone,
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT users_pkey PRIMARY KEY (id)
 );
 
--- Runners table
-create table public.runners (
-  id uuid not null default gen_random_uuid (),
-  runner_id uuid not null references public.users(id) on delete cascade,
-  name text not null,
-  description text not null default ''::text,
-  type text not null default 'standard'::text,
-  status text not null default 'offline'::text,
-  enabled boolean not null default true,
-  capabilities jsonb not null default '[]'::jsonb,
-  metadata jsonb not null default '{}'::jsonb,
+CREATE TABLE IF NOT EXISTS public.runners (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  description text NOT NULL DEFAULT ''::text,
+  type text NOT NULL DEFAULT 'standard'::text,
+  status text NOT NULL DEFAULT 'offline'::text,
+  active boolean NOT NULL DEFAULT true,
+  enabled boolean NOT NULL DEFAULT true,
+  os text[] NOT NULL DEFAULT ARRAY[]::text[],
+  capabilities jsonb NOT NULL DEFAULT '[]'::jsonb,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   runner_meta jsonb,
-  last_seen timestamp with time zone,
-  token_hash text unique,
+  last_seen_at timestamp with time zone,
+  token_hash text UNIQUE,
   refresh_token text,
   expires_at timestamp with time zone,
-  revoked boolean default false,
-  created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now(),
-  constraint runners_pkey primary key (id)
+  revoked boolean NOT NULL DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT runners_pkey PRIMARY KEY (id)
 );
 
--- Runner Logs table
-create table public.runner_logs (
-  id uuid not null default gen_random_uuid (),
-  runner_id uuid not null references public.runners(id) on delete cascade,
-  log text not null,
-  created_at timestamp with time zone not null default now(),
-  constraint runner_logs_pkey primary key (id)
+CREATE TABLE IF NOT EXISTS public.runner_logs (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  runner_id uuid NOT NULL REFERENCES public.runners(id) ON DELETE CASCADE,
+  log text NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT runner_logs_pkey PRIMARY KEY (id)
 );
 
--- Agents table
-create table public.agents (
-  id uuid not null default gen_random_uuid (),
-  runner_id uuid not null references public.runners(id) on delete cascade,
-  name text not null,
+CREATE TABLE IF NOT EXISTS public.agents (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  runner_id uuid NOT NULL REFERENCES public.runners(id) ON DELETE CASCADE,
+  name text NOT NULL,
   description text,
-  type public.agent_type_enum not null,
-  status text not null default 'idle'::text,
-  enabled boolean not null default true,
-  capabilities jsonb not null default '[]'::jsonb,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now(),
-  constraint agents_pkey primary key (id)
+  type text NOT NULL DEFAULT 'agent'::text,
+  status text NOT NULL DEFAULT 'idle'::text,
+  enabled boolean NOT NULL DEFAULT true,
+  capabilities jsonb NOT NULL DEFAULT '[]'::jsonb,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT agents_pkey PRIMARY KEY (id)
 );
 
--- Workflows table
-create table public.workflows (
-  id uuid not null default gen_random_uuid (),
-  name text not null default 'New Workflow'::text,
-  user_id uuid not null references public.users(id) on update cascade on delete cascade,
+CREATE TABLE IF NOT EXISTS public.workflows (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name text NOT NULL DEFAULT 'New Workflow'::text,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE,
   description text,
   data jsonb[],
   last_run_at timestamp with time zone,
   last_run_status text,
-  metadata jsonb not null default '{}'::jsonb,
-  run_count integer not null default 0,
-  created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now(),
-  constraint workflows_pkey primary key (id)
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  run_count integer NOT NULL DEFAULT 0,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT workflows_pkey PRIMARY KEY (id)
 );
 
--- Workflow Nodes table
-create table public.workflow_nodes (
-  id uuid not null default gen_random_uuid (),
-  workflow_id uuid not null references public.workflows(id) on update cascade on delete cascade,
-  type text not null,
+CREATE TABLE IF NOT EXISTS public.workflow_nodes (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  workflow_id uuid NOT NULL REFERENCES public.workflows(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  type text NOT NULL,
   name text,
   config jsonb,
   position jsonb,
-  created_at timestamp with time zone not null default now(),
-  constraint workflow_nodes_pkey primary key (id)
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT workflow_nodes_pkey PRIMARY KEY (id)
 );
 
--- Workflow Edges table
-create table public.workflow_edges (
-  id uuid not null default gen_random_uuid (),
-  workflow_id uuid not null references public.workflows(id) on update cascade on delete cascade,
-  source_node_id uuid references public.workflow_nodes(id) on update cascade on delete cascade,
-  target_node_id uuid references public.workflow_nodes(id) on update cascade on delete cascade,
+CREATE TABLE IF NOT EXISTS public.workflow_edges (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  workflow_id uuid NOT NULL REFERENCES public.workflows(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  source_node_id uuid REFERENCES public.workflow_nodes(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  target_node_id uuid REFERENCES public.workflow_nodes(id) ON UPDATE CASCADE ON DELETE CASCADE,
   source_handle text,
   target_handle text,
-  created_at timestamp with time zone not null default now(),
-  constraint workflow_edges_pkey primary key (id)
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT workflow_edges_pkey PRIMARY KEY (id)
 );

@@ -14,9 +14,9 @@ func main() {
 	_ = godotenv.Load()
 	db.Init()
 
-	err := config.InitJWKS()
+	err := config.InitRSAKeys()
 	if err != nil {
-		log.Fatal("Failed to init JWKS:", err)
+		log.Fatal("Failed to init RSA keys:", err)
 	}
 
 	routes.Load()

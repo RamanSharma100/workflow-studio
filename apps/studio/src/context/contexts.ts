@@ -3,7 +3,7 @@ import { createContext, type Dispatch } from 'react';
 import { ToastStore } from '@/shared';
 import type { FlowAction, FlowState } from '@/types/flowstate';
 import type { ToastType } from '@/shared/ui/Toast/ToastStore';
-import type { Session, User } from '@supabase/supabase-js';
+import type { AppSession, AppUser, AppUserMetadata } from '@/types/auth';
 
 export const toastStore = new ToastStore();
 export const WorkflowContext = createContext<{
@@ -24,21 +24,23 @@ export const ToastContext = createContext<ToastContextProps | undefined>(
 );
 
 export type InitialStateType = {
-  user: User | null;
-  session: Session | null;
+  user: AppUser | null;
+  session: AppSession | null;
   isLoading: boolean;
   error: string | null;
   isAuthenticated: boolean;
 };
 
 export type AuthContextType = {
-  user: User | null;
-  session: Session | null;
+  user: AppUser | null;
+  session: AppSession | null;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
-  resetPassword: (newPassword: string) => Promise<void>;
+  resetPassword: (newPassword: string, token?: string) => Promise<void>;
+  updateProfile: (metadata: AppUserMetadata) => Promise<void>;
+  changePassword: (newPassword: string) => Promise<void>;
   isLoading: boolean;
   error: string | null;
   isAuthenticated: boolean;
@@ -62,6 +64,8 @@ export const AuthContext = createContext<AuthContextType>({
   signUp: async () => {},
   forgotPassword: async () => {},
   resetPassword: async () => {},
+  updateProfile: async () => {},
+  changePassword: async () => {},
   isLoading: false,
   error: null,
   isAuthenticated: false,

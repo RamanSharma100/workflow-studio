@@ -10,19 +10,28 @@ import (
 )
 
 func ParseUserJWT(tokenString string) (string, error) {
-	token, err := jwt.Parse(tokenString, config.KeyFunc)
+	if config.KeyFunc == nil {
+		if err := config.InitRSAKeys(); err != nil {
+			return "", errors.New("failed to initialize RSA keys")
+		}
+	}
 
+	token, err := jwt.Parse(tokenString, config.KeyFunc)
 	if err != nil || !token.Valid {
 		return "", errors.New("invalid token")
 	}
 
-	if token.Method.Alg() != jwt.SigningMethodES256.Alg() {
+	if token.Method.Alg() != jwt.SigningMethodRS256.Alg() {
 		return "", errors.New("invalid signing method")
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
 		return "", errors.New("invalid claims")
+	}
+
+	if tokenType, _ := claims["token_type"].(string); tokenType == "refresh" {
+		return "", errors.New("refresh token cannot be used as access token")
 	}
 
 	exp, ok := claims["exp"].(float64)
